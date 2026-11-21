@@ -7,18 +7,19 @@ mcp = FastMCP("ros2-doctor")
 
 
 @mcp.tool()
-def diagnose_robot(ns: str = "", seconds: float = 8.0, domain_id: int | None = None) -> dict:
+def diagnose_robot(ns: str = "", seconds: float = 8.0, domain_id: int | None = None, baseline: str | None = None) -> dict:
     """Start here. Looks at the ROS graph, detects which stacks are present (Nav2, a ros2_control or MoveIt
     arm, SLAM, cameras), runs every doctor that applies in parallel and returns one merged verdict, errors first, each
-    finding tagged with its source. Good for mobile manipulators. Read-only."""
-    return core.diagnose_all(ns=ns, seconds=seconds, domain_id=domain_id)
+    finding tagged with its source. Good for mobile manipulators. Read-only. baseline names a set recorded with
+    learn_baseline: each doctor that has one also flags streams far slower or faster than this robot's normal."""
+    return core.diagnose_all(ns=ns, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 
 @mcp.tool()
-def diagnose_nav2(ns: str = "", seconds: float = 8.0, domain_id: int | None = None) -> dict:
+def diagnose_nav2(ns: str = "", seconds: float = 8.0, domain_id: int | None = None, baseline: str | None = None) -> dict:
     """Watch a running Nav2 stack and name why the robot is not moving (stale TF, dead odom/scan,
     inactive lifecycle nodes, no cmd_vel, flapping goals ...). Read-only. Returns ok and findings with hints."""
-    return core.run("nav2", ns=ns, seconds=seconds, domain_id=domain_id)
+    return core.run("nav2", ns=ns, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 
 @mcp.tool()
@@ -28,10 +29,11 @@ def nav2_ready(ns: str = "", seconds: float = 10.0, domain_id: int | None = None
 
 
 @mcp.tool()
-def diagnose_arm(ns: str = "", moveit: bool = False, seconds: float = 8.0, domain_id: int | None = None) -> dict:
+def diagnose_arm(ns: str = "", moveit: bool = False, seconds: float = 8.0, domain_id: int | None = None,
+                 baseline: str | None = None) -> dict:
     """Watch a ros2_control / MoveIt 2 arm and name why it is not moving (inactive controller, silent
     joint_states, joint at a limit, stalled trajectory, missing move_group ...). Read-only."""
-    return core.run("arm", ns=ns, moveit=moveit, seconds=seconds, domain_id=domain_id)
+    return core.run("arm", ns=ns, moveit=moveit, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 
 @mcp.tool()
@@ -41,18 +43,18 @@ def arm_ready(ns: str = "", moveit: bool = False, seconds: float = 10.0, domain_
 
 
 @mcp.tool()
-def diagnose_slam(ns: str = "", seconds: float = 8.0, domain_id: int | None = None) -> dict:
+def diagnose_slam(ns: str = "", seconds: float = 8.0, domain_id: int | None = None, baseline: str | None = None) -> dict:
     """Watch a running SLAM (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) and report map stalls, lost
     tracking, odometry drift and missing loop closures. Read-only. Uses slam_doctor."""
-    return core.run("slam", ns=ns, seconds=seconds, domain_id=domain_id)
+    return core.run("slam", ns=ns, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 
 @mcp.tool()
-def diagnose_perception(ns: str = "", seconds: float = 8.0, domain_id: int | None = None) -> dict:
+def diagnose_perception(ns: str = "", seconds: float = 8.0, domain_id: int | None = None, baseline: str | None = None) -> dict:
     """Watch the cameras, depth sensors and point clouds on a running robot and report a dead or stale stream,
     low rate, dark, blown-out or frozen images, mostly invalid depth, empty clouds and missing camera_info.
     Read-only. Uses percept_doctor."""
-    return core.run("perception", ns=ns, seconds=seconds, domain_id=domain_id)
+    return core.run("perception", ns=ns, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 
 @mcp.tool()
@@ -88,6 +90,21 @@ def analyze_trajectory(path: str, urdf: str | None = None, rate: float | None = 
     """Offline quality check of a recorded joint trajectory (CSV, JSON or rosbag2) with trajlens: jerk spikes,
     limit violations, slow profiles, gaps. Needs no running robot. urdf adds joint limits."""
     return core.analyze_trajectory(path, urdf=urdf, rate=rate)
+
+
+@mcp.tool()
+def learn_baseline(kind: str, name: str = "default", ns: str = "", seconds: float = 30.0, domain_id: int | None = None) -> dict:
+    """Record what normal looks like for THIS robot: watch it for `seconds` while it is healthy and save the
+    normal message rate of each stream (kind is nav2, arm, slam or perception). Later pass baseline=<name> to a
+    diagnose tool to be warned when a stream drifts far from it. Writes one small file in the baseline directory
+    and nothing on the robot."""
+    return core.learn_baseline(kind, name=name, ns=ns, seconds=seconds, domain_id=domain_id)
+
+
+@mcp.tool()
+def list_baselines() -> dict:
+    """List the baselines recorded with learn_baseline, with the normal rate of each stream."""
+    return core.list_baselines()
 
 
 @mcp.tool()

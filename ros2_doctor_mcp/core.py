@@ -23,11 +23,29 @@ def base_cmd(kind):
     return [exe] if shutil.which(exe) else list(fallback)
 
 
-def build_args(kind, ns="", seconds=8.0, ready=False, moveit=False):
+BASELINE_NAME = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+
+
+def baseline_dir():
+    return os.environ.get("ROS2_DOCTOR_BASELINE_DIR") or os.path.join(os.path.expanduser("~"), ".ros2_doctor", "baselines")
+
+
+def baseline_path(kind, name):
+    """One file per doctor and name, always inside the baseline directory: the name is a label, never a path."""
+    if kind not in DEFAULT_CMDS:
+        raise ValueError(f"unknown doctor {kind!r}; use one of {', '.join(DEFAULT_CMDS)}")
+    if not BASELINE_NAME.match(name or ""):
+        raise ValueError("baseline name must be 1 to 40 letters, digits, '_' or '-'")
+    return os.path.join(baseline_dir(), f"{name}.{kind}.json")
+
+
+def build_args(kind, ns="", seconds=8.0, ready=False, moveit=False, baseline=None):
     seconds = max(1.0, min(float(seconds), MAX_SECONDS))
     args = base_cmd(kind)
     if ns:
         args += ["--ns", ns]
+    if baseline:
+        args += ["--baseline", "--baseline-file", baseline_path(kind, baseline)]
     args += ["--hints", "--json"]
     args += ["--ready", str(seconds)] if ready else ["--once", str(seconds)]
     if moveit and kind == "arm":
@@ -54,8 +72,14 @@ def parse(kind, stdout):
     return {"ok": not any(f["level"] == "ERROR" for f in out), "findings": out}
 
 
-def run(kind, ns="", seconds=8.0, ready=False, moveit=False, domain_id=None, runner=subprocess.run):
-    args = build_args(kind, ns, seconds, ready, moveit)
+def run(kind, ns="", seconds=8.0, ready=False, moveit=False, domain_id=None, baseline=None, runner=subprocess.run):
+    try:
+        if baseline and not os.path.exists(baseline_path(kind, baseline)):
+            return {"ok": None, "error": f"no {kind} baseline named {baseline!r}: record one with learn_baseline while the robot is healthy "
+                                          "(list_baselines shows what exists)"}
+        args = build_args(kind, ns, seconds, ready, moveit, baseline)
+    except ValueError as e:
+        return {"ok": None, "error": str(e)}
     env = dict(os.environ)
     if domain_id is not None:
         env["ROS_DOMAIN_ID"] = str(int(domain_id))
@@ -71,6 +95,53 @@ def run(kind, ns="", seconds=8.0, ready=False, moveit=False, domain_id=None, run
                 "stderr": p.stderr[-500:]}
     res["domain_id"] = env.get("ROS_DOMAIN_ID")
     return res
+
+
+def learn_baseline(kind, name="default", ns="", seconds=30.0, domain_id=None, runner=subprocess.run):
+    """Watch a HEALTHY robot and save what normal looks like (message rates). Writes one small file in the baseline
+    directory and nothing on the robot."""
+    seconds = max(5.0, min(float(seconds), MAX_SECONDS))
+    try:
+        path = baseline_path(kind, name)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    args = base_cmd(kind) + (["--ns", ns] if ns else []) + ["--learn", str(seconds), "--baseline-file", path]
+    env = dict(os.environ)
+    if domain_id is not None:
+        env["ROS_DOMAIN_ID"] = str(int(domain_id))
+    try:
+        p = runner(args, capture_output=True, text=True, env=env, timeout=seconds + 60)
+    except FileNotFoundError:
+        return {"ok": False, "error": f"could not start {args[0]!r}: is ROS 2 sourced and the doctor installed?"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "the doctor did not finish in time"}
+    line = next((x for x in p.stdout.splitlines() if x.startswith("learned")), None)
+    if line is None or not os.path.exists(path):
+        return {"ok": False, "error": "nothing was learned (no streams seen long enough: is the robot running and the domain right?)",
+                "exit_code": p.returncode, "stderr": p.stderr[-400:]}
+    try:
+        with open(path) as f:
+            streams = json.load(f)["streams"]
+    except (OSError, ValueError, KeyError):
+        return {"ok": False, "error": "the baseline file could not be read back"}
+    return {"ok": True, "kind": kind, "name": name, "streams": {k: v["hz"] for k, v in streams.items()}, "summary": line}
+
+
+def list_baselines():
+    d = baseline_dir()
+    out = []
+    for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        m = re.match(r"^(.+)\.(nav2|arm|slam|perception)\.json$", fn)
+        if not m:
+            continue
+        try:
+            with open(os.path.join(d, fn)) as f:
+                streams = {k: v["hz"] for k, v in json.load(f)["streams"].items()}
+        except (OSError, ValueError, KeyError):
+            continue
+        out.append({"name": m.group(1), "kind": m.group(2), "streams": streams})
+    return {"directory": d, "baselines": out}
 
 
 # ---------- read-only graph listing ----------
@@ -216,7 +287,7 @@ def detect(nodes, services=(), topics=()):
             "moveit": has("move_group")}
 
 
-def diagnose_all(ns="", seconds=8.0, domain_id=None, runner=subprocess.run):
+def diagnose_all(ns="", seconds=8.0, domain_id=None, baseline=None, runner=subprocess.run):
     """Run nav2_doctor, armdoc and slam_doctor on whatever is present and merge the findings."""
     from concurrent.futures import ThreadPoolExecutor
     g = graph(domain_id=domain_id, runner=runner)
@@ -229,8 +300,16 @@ def diagnose_all(ns="", seconds=8.0, domain_id=None, runner=subprocess.run):
                 "error": "no Nav2, ros2_control arm, SLAM or camera topics found on this domain; "
                          "check domain_id and ROS_LOCALHOST_ONLY (ros_graph lists what is visible)"}
 
+    def has_baseline(kind):
+        try:
+            return bool(baseline) and os.path.exists(baseline_path(kind, baseline))
+        except ValueError:
+            return False
+    applied = [k for k in kinds if has_baseline(k)]
+
     def one(kind):
-        return kind, run(kind, ns=ns, seconds=seconds, moveit=found["moveit"], domain_id=domain_id, runner=runner)
+        return kind, run(kind, ns=ns, seconds=seconds, moveit=found["moveit"], domain_id=domain_id,
+                         baseline=baseline if kind in applied else None, runner=runner)
     with ThreadPoolExecutor(max_workers=len(kinds)) as ex:
         results = dict(ex.map(one, kinds))
     findings, errors = [], {}
@@ -246,7 +325,8 @@ def diagnose_all(ns="", seconds=8.0, domain_id=None, runner=subprocess.run):
     return {"ok": ok, "stacks": kinds + (["moveit"] if found["moveit"] else []),
             "summary": f"{n_err} error(s), {n_warn} warning(s) across {', '.join(kinds)}"
                        + (f"; could not run: {', '.join(errors)}" if errors else ""),
-            "findings": findings, "could_not_run": errors, "domain_id": g.get("domain_id")}
+            "findings": findings, "could_not_run": errors, "domain_id": g.get("domain_id"),
+            **({"baseline": {"name": baseline, "applied_to": applied}} if baseline else {})}
 
 
 _CATALOG = []

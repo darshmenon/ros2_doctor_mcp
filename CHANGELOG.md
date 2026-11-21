@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Per-robot baselines through MCP: new `learn_baseline` and `list_baselines` tools, and a `baseline` argument on `diagnose_robot`, `diagnose_nav2`, `diagnose_arm`, `diagnose_slam` and `diagnose_perception`. The baseline name is a label, never a path (1 to 40 letters, digits, `_`, `-`); files live in `~/.ros2_doctor/baselines`. `diagnose_robot` applies a baseline only to the doctors that have one and reports which. Run through MCP stdio against the fake arm: learned 50 Hz, then `diagnose_arm` returned `RATE_DROP` at 10 Hz. Needs doctors with `--learn` (nav2_doctor, armdoc, slam_doctor, percept_doctor from this release on). Tool count is now 15.
 - New `explain_code` tool (what a finding code from any doctor means and the next step; unknown codes return the closest ones), a `doctor://codes` resource with the full catalog (78 codes, generated from the doctors' hint tables by `scripts/build_catalog.py`), and a `why_isnt_my_robot_moving` prompt. A test fails when a doctor adds a code the catalog lacks. Tool count is now 13.
 
 ## 0.1.0

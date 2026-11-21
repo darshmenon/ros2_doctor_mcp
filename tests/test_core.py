@@ -166,7 +166,7 @@ def test_server_imports_and_registers_every_tool():
     from ros2_doctor_mcp import server
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
     assert {"diagnose_robot", "diagnose_nav2", "diagnose_arm", "diagnose_slam", "ros_graph"} <= names
-    assert "diagnose_perception" in names and len(names) == 13
+    assert "diagnose_perception" in names and len(names) == 15
 
 
 def test_arm_is_detected_from_the_controller_manager_service_when_the_node_is_named_differently():
@@ -237,3 +237,67 @@ def test_server_exposes_explain_tool_resource_and_prompt():
     assert "why_isnt_my_robot_moving" in prompts
     text = server.why_isnt_my_robot_moving(domain_id=7, ns="r1")
     assert "domain 7" in text and "explain_code" in text and "read-only" in text
+
+
+# ---- baselines ----------------------------------------------------------------------------------
+
+def test_baseline_names_are_labels_not_paths(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path))
+    assert core.baseline_path("nav2", "lab_1").startswith(str(tmp_path))
+    import pytest
+    for bad in ("../x", "a/b", "", "x" * 41, "a b", "/etc/passwd"):
+        with pytest.raises(ValueError):
+            core.baseline_path("nav2", bad)
+    with pytest.raises(ValueError):
+        core.baseline_path("rm", "ok")
+
+
+def test_learn_baseline_runs_the_doctor_and_reads_the_file_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path / "b"))
+    seen = {}
+
+    def runner(args, **k):
+        seen["args"] = args
+        path = args[args.index("--baseline-file") + 1]
+        with open(path, "w") as f:
+            json.dump({"version": 1, "streams": {"scan": {"hz": 10.0, "jitter": 0.0, "n": 99}}}, f)
+        return SimpleNamespace(stdout="learned 1 streams -> x: scan 10 Hz\n", stderr="", returncode=0)
+    r = core.learn_baseline("nav2", name="lab", seconds=1, runner=runner)
+    assert r["ok"] and r["streams"] == {"scan": 10.0}
+    assert "--learn" in seen["args"] and float(seen["args"][seen["args"].index("--learn") + 1]) >= 5.0      # clamped up
+    assert core.list_baselines()["baselines"] == [{"name": "lab", "kind": "nav2", "streams": {"scan": 10.0}}]
+
+
+def test_learn_baseline_reports_when_nothing_was_learned(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path))
+    r = core.learn_baseline("arm", runner=fake("learned 0 streams -> x: \n"))
+    assert r["ok"] is False and "nothing was learned" in r["error"]
+    assert core.learn_baseline("arm", name="../evil")["ok"] is False
+
+
+def test_run_with_baseline_adds_flags_and_a_missing_baseline_is_a_clear_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path))
+    r = core.run("slam", baseline="nope", runner=fake("{}"))
+    assert r["ok"] is None and "learn_baseline" in r["error"]
+    open(core.baseline_path("slam", "lab"), "w").write("{}")
+    got = {}
+
+    def runner(args, **k):
+        got["args"] = args
+        return SimpleNamespace(stdout=json.dumps({"ok": True, "findings": []}), stderr="", returncode=0)
+    assert core.run("slam", baseline="lab", runner=runner)["ok"] is True
+    assert "--baseline" in got["args"] and got["args"][got["args"].index("--baseline-file") + 1].endswith("lab.slam.json")
+
+
+def test_diagnose_all_applies_a_baseline_only_to_doctors_that_have_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path))
+    open(core.baseline_path("nav2", "lab"), "w").write("{}")          # nav2 has one, arm does not
+    monkeypatch.setattr(core, "graph", lambda **k: {"nodes": ["/controller_server", "/controller_manager"], "services": [], "topics": []})
+    calls = []
+
+    def runner(args, **k):
+        calls.append(args)
+        return SimpleNamespace(stdout=json.dumps({"ok": True, "findings": []}), stderr="", returncode=0)
+    r = core.diagnose_all(baseline="lab", runner=runner)
+    assert r["baseline"] == {"name": "lab", "applied_to": ["nav2"]}
+    assert sum("--baseline" in c for c in calls) == 1

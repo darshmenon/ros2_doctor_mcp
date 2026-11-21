@@ -26,6 +26,7 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 | `check_reach` | [reachlens](https://github.com/darshmenon/reachlens) | offline: can a UR3 or UR5e reach this tool-down pose? IK error, manipulability, joint-limit margin |
 | `score_map` | [nav_explore_eval](https://github.com/darshmenon/nav_explore_eval) | offline: coverage, wall recall and precision of a saved map against ground truth |
 | `ros_graph` | `ros2 node list`, `ros2 topic list -t` | what is visible on a domain; start here when a doctor says nothing is visible |
+| `learn_baseline`, `list_baselines` | the doctors' `--learn` | record what normal looks like for this robot (message rates) while it is healthy; then pass `baseline=<name>` to any `diagnose_*` tool to be warned with `RATE_DROP` / `RATE_SPIKE` when a stream drifts. Writes one small file in `~/.ros2_doctor/baselines` (override with `ROS2_DOCTOR_BASELINE_DIR`), nothing on the robot |
 | `explain_code` | every doctor's hint table | offline, instant: what a finding code (`CMD_ZERO`, `TF_FREEZE`, `RATE_DROP` ...) means, which doctor raises it, and the next step; unknown codes return the closest known ones |
 | `analyze_trajectory` | [trajlens](https://github.com/darshmenon/trajlens) | offline: jerk spikes, limit violations, slow profiles in a recorded trajectory (CSV, JSON, rosbag2); no robot needed |
 
