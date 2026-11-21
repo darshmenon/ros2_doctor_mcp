@@ -26,9 +26,12 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 | `check_reach` | [reachlens](https://github.com/darshmenon/reachlens) | offline: can a UR3 or UR5e reach this tool-down pose? IK error, manipulability, joint-limit margin |
 | `score_map` | [nav_explore_eval](https://github.com/darshmenon/nav_explore_eval) | offline: coverage, wall recall and precision of a saved map against ground truth |
 | `ros_graph` | `ros2 node list`, `ros2 topic list -t` | what is visible on a domain; start here when a doctor says nothing is visible |
+| `explain_code` | every doctor's hint table | offline, instant: what a finding code (`CMD_ZERO`, `TF_FREEZE`, `RATE_DROP` ...) means, which doctor raises it, and the next step; unknown codes return the closest known ones |
 | `analyze_trajectory` | [trajlens](https://github.com/darshmenon/trajlens) | offline: jerk spikes, limit violations, slow profiles in a recorded trajectory (CSV, JSON, rosbag2); no robot needed |
 
-Every tool takes `ns` (namespace), `seconds` (watch time, clamped to 1 to 120) and `domain_id` (sets `ROS_DOMAIN_ID` for that call only). Each finding carries a `hint` with a suggested next step.
+The server also offers a resource, `doctor://codes` (the full finding-code catalog), and a prompt, `why_isnt_my_robot_moving`, that walks an agent through diagnose, explain and propose. The catalog is generated from the doctors' hint tables with `scripts/build_catalog.py`; a test fails when a doctor adds a code the catalog lacks.
+
+Every diagnose tool takes `ns` (namespace), `seconds` (watch time, clamped to 1 to 120) and `domain_id` (sets `ROS_DOMAIN_ID` for that call only). Each finding carries a `hint` with a suggested next step.
 
 ## What it has found
 

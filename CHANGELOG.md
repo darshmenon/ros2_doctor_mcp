@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `explain_code` tool (what a finding code from any doctor means and the next step; unknown codes return the closest ones), a `doctor://codes` resource with the full catalog (78 codes, generated from the doctors' hint tables by `scripts/build_catalog.py`), and a `why_isnt_my_robot_moving` prompt. A test fails when a doctor adds a code the catalog lacks. Tool count is now 13.
 
 ## 0.1.0
 - New `diagnose_perception` (percept_doctor); `diagnose_robot` now also detects camera and point cloud topics. Run through the Docker image over MCP against a dark fake camera on the host: `IMAGE_DARK` with its hint. The tool count is now 12.

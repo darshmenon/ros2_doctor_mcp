@@ -19,3 +19,6 @@ ros2-doctor-mcp = "ros2_doctor_mcp.server:main"
 
 [tool.setuptools]
 packages = ["ros2_doctor_mcp"]
+
+[tool.setuptools.package-data]
+ros2_doctor_mcp = ["codes.json"]

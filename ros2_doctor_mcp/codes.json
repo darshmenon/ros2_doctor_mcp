@@ -1,0 +1,593 @@
+{
+ "AMCL_UNCERTAIN": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "publish /initialpose in RViz, check the map matches the world, and that /scan is reaching AMCL"
+  }
+ ],
+ "BIG_JUMP": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "large map correction: expect plan and costmap jumps; clear costmaps after it (costmap_ghost_clear)"
+  }
+ ],
+ "BLURRED": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "slow down or raise shutter speed; blur kills feature tracking"
+  }
+ ],
+ "CLOCK_SKEW": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "sync clocks (chrony) or set use_sim_time consistently on every node"
+  }
+ ],
+ "CLOUD_EMPTY": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "check the depth source and the cloud filter limits (range, voxel size, crop box)"
+  }
+ ],
+ "CMD_NO_MOTION": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check e-stop, motor enable and that the driver converts cmd_vel; `ros2 topic echo /odom`"
+  }
+ ],
+ "CMD_ZERO": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "planner or controller failed; check bt_navigator and controller_server logs, clear costmaps"
+  }
+ ],
+ "COSTMAP_STALE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "fix TF/scan first; then `ros2 service call /local_costmap/clear_entirely_local_costmap nav2_msgs/srv/ClearEntireCostmap {}`"
+  }
+ ],
+ "CTRL_INACTIVE": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "ros2 control set_controller_state <name> active"
+  }
+ ],
+ "DARK": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "turn on lights or raise exposure"
+  }
+ ],
+ "DEPTH_DEAD": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "check the sensor is not blocked or too close, and the depth stream is enabled in the driver"
+  }
+ ],
+ "DEPTH_POOR": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "check the working range, reflective or transparent surfaces and the IR projector"
+  }
+ ],
+ "DRIFT_HIGH": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "odometry is drifting: check wheel radius/track width, IMU fusion, slip on this surface"
+  }
+ ],
+ "EFFORT_SAT": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "something is blocking the joint, or the payload is too heavy"
+  }
+ ],
+ "FEATURE_POOR": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "few corners in view (blank wall/floor): a feature-based SLAM will lose tracking here"
+  }
+ ],
+ "FILTER_NO_INFO": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "start the costmap_filter_info_server (and add it to the lifecycle manager); the filter in the costmap `filters` list has nothing to read"
+  }
+ ],
+ "FILTER_NO_MASK": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "start nav2_map_server for the filter mask (and make it active in the lifecycle manager); `ros2 topic info <mask topic> -v` shows the publisher"
+  }
+ ],
+ "GOAL_ABORTS": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "check joint limits, collisions and goal_time / path tolerances in the controller config"
+  }
+ ],
+ "GOAL_FLAPPING": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "add hysteresis/min goal distance to the exploration or goal source"
+  }
+ ],
+ "IDLE_NO_GOALS": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "the goal source (explorer / mission node) may have quit early - check its log for \"exploration complete\" or filtered frontiers"
+  }
+ ],
+ "IMAGE_DARK": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "raise exposure/gain or add light; check auto-exposure is on"
+  }
+ ],
+ "IMAGE_FLAT": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "remove the lens cap, check exposure and that the camera is not facing a blank surface"
+  }
+ ],
+ "IMAGE_FROZEN": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "restart the camera driver; a stuck pipeline keeps republishing the last frame, often with fresh stamps (seen on ZED X)"
+  }
+ ],
+ "IMAGE_SATURATED": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "lower exposure/gain or avoid direct light into the lens"
+  }
+ ],
+ "IMAGE_STATIC": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "normal in simulation for a still scene; if this is not a simulator, check that /clock is not being published by mistake"
+  }
+ ],
+ "INFLATION_SMALL": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "raise inflation_layer.inflation_radius above robot_radius (or footprint circumradius)"
+  }
+ ],
+ "JOINT_NAN": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "restart the controller; lower gains or the control period if it diverged"
+  }
+ ],
+ "JOINT_STATES_NONE": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "start joint_state_broadcaster (ros2 control load_controller --set-state active joint_state_broadcaster)"
+  }
+ ],
+ "JOINT_STATES_STALE": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "check the controller manager and that the simulator is not paused"
+  }
+ ],
+ "JUMP_STORM": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "map corrections arrive in bursts: raise loop-closure / scan-match thresholds"
+  }
+ ],
+ "LIMIT_POS": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the arm is outside its URDF limits; reset the joint or widen the limit"
+  }
+ ],
+ "LIMIT_VEL": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "slow the trajectory (velocity scaling) or raise the URDF velocity limit"
+  }
+ ],
+ "LOG_LOOP_SLOW": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "controller loop is missing its rate: machine overloaded or controller_frequency too high for the plugin"
+  }
+ ],
+ "LOG_NO_PROGRESS": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "controller_server logged \"Failed to make progress\": check goal/progress checker tolerances, an obstacle in front, and that cmd_vel reaches the base"
+  }
+ ],
+ "LOG_PLAN_FAILED": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "planner_server cannot make a path: the goal may be in an obstacle or unreachable; check the global costmap and the goal pose"
+  }
+ ],
+ "LOG_SENSOR_OUT_OF_BOUNDS": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a sensor origin is outside the costmap, so it cannot raytrace: enlarge the costmap, or check the sensor frame height and TF"
+  }
+ ],
+ "LOG_TF_LOOKUP": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a node cannot look up a transform (missing frame, extrapolation): `ros2 run tf2_tools view_frames`, check frame names and use_sim_time on every node"
+  }
+ ],
+ "LOW_RATE": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "reduce resolution or fps load, check USB bandwidth and CPU, and use best_effort QoS"
+  }
+ ],
+ "MAP_NONE": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "no /map seen: is the SLAM node running and publishing in this namespace?"
+  }
+ ],
+ "MAP_STALL": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "SLAM gets no usable scans: check scan->odom TF errors (\"extrapolation\"), the scan topic/frame and that SLAM subscribes to the right /scan"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "map stopped growing while the robot moves: check /map publisher, SLAM node queue, and tracking state"
+  }
+ ],
+ "MOVEIT_CTRL_MISMATCH": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "make controller_names in moveit_controllers.yaml match `ros2 control list_controllers` exactly"
+  }
+ ],
+ "MOVEIT_PLAN_FAILED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "ros2 topic echo /move_action/_action/status, then check the start state, limits and collisions in the planning scene"
+  }
+ ],
+ "NEAR_LIMIT": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "move the arm away from the joint limit before planning"
+  }
+ ],
+ "NODE_INACTIVE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "see the lifecycle_manager log; usually a YAML param error. `ros2 lifecycle get /<node>`"
+  }
+ ],
+ "NODE_MISSING": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "launch the node or check lifecycle_manager node_names; `ros2 node list`"
+  }
+ ],
+ "NODE_STARTING": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "wait for startup to finish; if it persists the lifecycle_manager is stuck"
+  }
+ ],
+ "NOISY_JOINTS": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "check the encoder cable and driver; if the arm is fine, raise --noise-rad or filter the joint states"
+  }
+ ],
+ "NO_ACTIVE_ARM_CTRL": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "activate an arm controller (ros2 control list_controllers shows the state)"
+  }
+ ],
+ "NO_CAMERA_INFO": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "publish camera_info next to the image (same namespace); detectors and depth projection need it"
+  }
+ ],
+ "NO_CMD_SUBSCRIBER": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "remap: `ros2 topic info /cmd_vel -v`; match the driver topic (cmd_vel_smoothed, velocity_smoother)"
+  }
+ ],
+ "NO_CMD_VEL": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "controller_server isn't producing output; check its log and that the goal checker/plugins loaded"
+  }
+ ],
+ "NO_CONTROLLER_MANAGER": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "start ros2_control_node, or pass --ns for a namespaced arm"
+  }
+ ],
+ "NO_MAP_ODOM": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "start AMCL/SLAM and publish /initialpose (RViz \"2D Pose Estimate\")"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "SLAM publishes no map->odom: check the SLAM node and its frame names / namespace"
+  }
+ ],
+ "NO_MOVE_GROUP": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "launch move_group, or drop --moveit"
+  }
+ ],
+ "NO_NAV2_VISIBLE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "match ROS_DOMAIN_ID, ROS_LOCALHOST_ONLY, RMW_IMPLEMENTATION and --ns with the robot"
+  }
+ ],
+ "NO_PLANNING_SCENE": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "check that move_group loaded its planning scene monitor (publish_planning_scene, robot_description_semantic)"
+  }
+ ],
+ "NO_PROGRESS": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check progress_checker params and for an obstacle; see recovery behaviours in the BT log"
+  }
+ ],
+ "NO_SENSORS": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "check ROS_DOMAIN_ID and the namespace; `ros2 topic list -t | grep -E \"Image|PointCloud2\"`"
+  }
+ ],
+ "NO_TRAJ_ACTION": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the controller is active but did not create its action server: check its action_monitor / allow_partial_joints params and its log"
+  }
+ ],
+ "ODOM_NONE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check the base driver/odom topic name and namespace"
+  }
+ ],
+ "ODOM_STALE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "odometry source stopped; check the base driver or sim bridge"
+  }
+ ],
+ "OVEREXPOSED": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "lower exposure / avoid facing the light"
+  }
+ ],
+ "RATE_DROP": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a stream is much slower than this robot's learned normal: check CPU load, a throttled bridge or a degraded driver; re-learn with --learn if the change is intended"
+  },
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "/joint_states is much slower than this arm's learned normal: check CPU load, the controller manager update rate or a throttled bridge; re-learn with --learn if the change is intended"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "a stream is much slower than this robot's learned normal: check CPU load, the SLAM node's publish rate or a throttled bridge; re-learn with --learn if the change is intended"
+  },
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "a stream is much slower than this robot's learned normal: check USB bandwidth, CPU load or a throttled driver; re-learn with --learn if the change is intended"
+  }
+ ],
+ "RATE_SPIKE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a stream is much faster than this robot's learned normal: a duplicate publisher or a changed driver setting; re-learn with --learn if intended"
+  },
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "/joint_states is much faster than this arm's learned normal: a duplicate publisher or a changed update_rate; re-learn with --learn if intended"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "a stream is much faster than this robot's learned normal: a duplicate publisher or a changed rate setting; re-learn with --learn if intended"
+  },
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "a stream is much faster than this robot's learned normal: a duplicate publisher or a changed driver setting; re-learn with --learn if intended"
+  }
+ ],
+ "RECOVERY_LOOP": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "find what keeps failing planning/control: read planner/controller logs, check costmap for phantom obstacles, loosen goal tolerance"
+  }
+ ],
+ "SCAN_NONE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check the lidar driver/bridge and the scan topic name"
+  }
+ ],
+ "SCAN_STALE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "lidar stopped; check the driver or sim bridge"
+  }
+ ],
+ "SCAN_TF_AHEAD": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "TF is lagging the laser (slow sim / overloaded TF publisher): consumers doing lookup at the scan stamp fail with \"extrapolation into the future\" - slow the sim down, fix the TF source rate, or let consumers fall back to the latest transform"
+  }
+ ],
+ "STREAM_LAG": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the driver or network is delaying joint states; check the CPU load, the DDS settings and the clock (use_sim_time)"
+  },
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "stamps trail the clock: check time sync and the driver's timestamping (use_sim_time on every node in sim)"
+  }
+ ],
+ "STREAM_NONE": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "the topic exists but nothing arrives: check the driver log and that your QoS is best_effort for sensor data"
+  }
+ ],
+ "STREAM_STALE": [
+  {
+   "doctor": "percept_doctor",
+   "mcp_tool": "diagnose_perception",
+   "next_step": "driver or bridge stopped: restart it, check USB/bandwidth, and in sim check the bridge is not paused"
+  }
+ ],
+ "TF_EDGE_STALE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "the named edge's publisher died; `ros2 run tf2_ros tf2_echo <parent> <child>` to confirm"
+  }
+ ],
+ "TF_FREEZE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check the TF publisher (sim paused? driver crashed?) with `ros2 run tf2_ros tf2_monitor`"
+  }
+ ],
+ "TF_NONE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check ROS_DOMAIN_ID/--ns; is robot_state_publisher or the driver running? try `ros2 topic list | grep tf`"
+  }
+ ],
+ "TRACKING_ERROR": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "raise controller gains, check for collisions, or slow the path"
+  }
+ ],
+ "TRACKING_FLAP": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "tracker keeps dropping and recovering: slow down, add texture/light, check sync of image and depth"
+  }
+ ],
+ "TRACKING_LOST": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "move back to a textured, well-lit area; check camera topic rate; look for tracker reset in the SLAM log"
+  }
+ ],
+ "TRAJ_STALLED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the controller accepted the goal but the joints do not move; check hardware or sim and the goal tolerances"
+  }
+ ]
+}

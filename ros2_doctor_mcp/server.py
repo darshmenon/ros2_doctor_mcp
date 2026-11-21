@@ -90,6 +90,31 @@ def analyze_trajectory(path: str, urdf: str | None = None, rate: float | None = 
     return core.analyze_trajectory(path, urdf=urdf, rate=rate)
 
 
+@mcp.tool()
+def explain_code(code: str) -> dict:
+    """Explain a finding code from any doctor (for example CMD_ZERO, TF_FREEZE, CTRL_INACTIVE, DEPTH_POOR,
+    RATE_DROP): which doctor raises it and the suggested next step. Offline and instant; call it after a
+    diagnose tool when you want to explain a finding to the user. Unknown codes return the closest known ones."""
+    return core.explain_code(code)
+
+
+@mcp.resource("doctor://codes")
+def code_catalog() -> dict:
+    """Every finding code the doctors can raise, with the doctor and the suggested next step."""
+    return core.catalog()
+
+
+@mcp.prompt()
+def why_isnt_my_robot_moving(domain_id: int = 0, ns: str = "") -> str:
+    """A ready-made investigation: diagnose, explain the errors, then propose the next step."""
+    where = f"ROS domain {domain_id}" + (f", namespace {ns}" if ns else "")
+    return (f"My robot on {where} is not moving. Call diagnose_robot (ns={ns!r}, domain_id={domain_id}). "
+            "If it reports no sensors or nothing visible, call ros_graph first to find the right domain. "
+            "For each ERROR finding call explain_code, then tell me in plain words the most likely single cause, "
+            "the evidence from the findings, and the one thing to check first. Do not change anything on the robot: "
+            "these tools are read-only, so propose fixes rather than running them.")
+
+
 def main():
     mcp.run()
 

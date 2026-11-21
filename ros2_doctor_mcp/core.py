@@ -247,3 +247,27 @@ def diagnose_all(ns="", seconds=8.0, domain_id=None, runner=subprocess.run):
             "summary": f"{n_err} error(s), {n_warn} warning(s) across {', '.join(kinds)}"
                        + (f"; could not run: {', '.join(errors)}" if errors else ""),
             "findings": findings, "could_not_run": errors, "domain_id": g.get("domain_id")}
+
+
+_CATALOG = []
+
+
+def catalog():
+    """{finding code: [{doctor, mcp_tool, next_step}]}, built from the doctors' hint tables (scripts/build_catalog.py)."""
+    if not _CATALOG:
+        import json
+        import os
+        with open(os.path.join(os.path.dirname(__file__), "codes.json")) as f:
+            _CATALOG.append(json.load(f))
+    return _CATALOG[0]
+
+
+def explain_code(code):
+    """What a finding code means and what to do next. Case-insensitive; unknown codes get the closest known ones."""
+    import difflib
+    cat = catalog()
+    key = (code or "").strip().upper().strip("[]")
+    if key in cat:
+        return {"ok": True, "code": key, "entries": cat[key]}
+    near = difflib.get_close_matches(key, list(cat), n=5, cutoff=0.5) or [c for c in cat if key and key in c][:5]
+    return {"ok": False, "code": key, "error": f"unknown finding code {key!r}", "did_you_mean": near}

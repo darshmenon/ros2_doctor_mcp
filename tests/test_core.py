@@ -166,7 +166,7 @@ def test_server_imports_and_registers_every_tool():
     from ros2_doctor_mcp import server
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
     assert {"diagnose_robot", "diagnose_nav2", "diagnose_arm", "diagnose_slam", "ros_graph"} <= names
-    assert "diagnose_perception" in names and len(names) == 12
+    assert "diagnose_perception" in names and len(names) == 13
 
 
 def test_arm_is_detected_from_the_controller_manager_service_when_the_node_is_named_differently():
@@ -194,3 +194,46 @@ def test_perception_is_detected_from_sensor_topics_and_merged(monkeypatch):
         return SimpleNamespace(stdout=json.dumps(doc), stderr="", returncode=0)
     r = core.diagnose_all(runner=runner)
     assert r["stacks"] == ["perception"] and r["findings"][0]["source"] == "perception" and r["ok"] is False
+
+
+def test_explain_code_known_lowercase_and_bracketed():
+    r = core.explain_code("cmd_zero")
+    assert r["ok"] and r["code"] == "CMD_ZERO" and r["entries"][0]["doctor"] == "nav2_doctor" and r["entries"][0]["next_step"]
+    assert core.explain_code("[TF_FREEZE]")["ok"]
+
+
+def test_explain_code_unknown_suggests_close_codes():
+    r = core.explain_code("CMD_ZER")
+    assert r["ok"] is False and "CMD_ZERO" in r["did_you_mean"]
+    assert core.explain_code("")["ok"] is False
+
+
+def test_catalog_covers_every_doctor_and_has_a_next_step_everywhere():
+    cat = core.catalog()
+    assert {e["doctor"] for v in cat.values() for e in v} == {"nav2_doctor", "armdoc", "slam_doctor", "percept_doctor"}
+    assert all(e["next_step"] and e["mcp_tool"].startswith("diagnose_") for v in cat.values() for e in v)
+    assert len(cat) > 60
+
+
+def test_catalog_matches_the_doctors_when_they_are_importable():
+    import importlib
+    import pytest
+    for module in ("nav2_doctor.doctor", "armdoc.core", "slam_doctor.core", "percept_doctor.core"):
+        try:
+            hints = importlib.import_module(module).HINTS
+        except ImportError:
+            pytest.skip(f"{module} not importable")
+        for code in hints:
+            assert code in core.catalog(), f"{code} missing: run scripts/build_catalog.py"
+
+
+def test_server_exposes_explain_tool_resource_and_prompt():
+    import asyncio
+    from ros2_doctor_mcp import server
+    tools = {t.name for t in asyncio.run(server.mcp.list_tools())}
+    assert {"explain_code", "diagnose_robot"} <= tools
+    assert "doctor://codes" in {str(r.uri) for r in asyncio.run(server.mcp.list_resources())}
+    prompts = {p.name for p in asyncio.run(server.mcp.list_prompts())}
+    assert "why_isnt_my_robot_moving" in prompts
+    text = server.why_isnt_my_robot_moving(domain_id=7, ns="r1")
+    assert "domain 7" in text and "explain_code" in text and "read-only" in text
