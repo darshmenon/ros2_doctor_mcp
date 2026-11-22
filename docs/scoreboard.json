@@ -1,0 +1,294 @@
+{
+ "summary": {
+  "faults": 23,
+  "detected": 23,
+  "controls": 5,
+  "controls_clean": 5,
+  "extra_findings": 3
+ },
+ "rows": [
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "healthy, moving",
+   "expected": null,
+   "reported": [],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "exploring, goals succeed one after another",
+   "expected": null,
+   "reported": [],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "moving during a goal",
+   "expected": null,
+   "reported": [],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "all TF freezes",
+   "expected": "TF_FREEZE",
+   "reported": [
+    "TF_FREEZE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "odom to base_link TF edge dies",
+   "expected": "TF_EDGE_STALE",
+   "reported": [
+    "TF_EDGE_STALE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "odom stops",
+   "expected": "ODOM_STALE",
+   "reported": [
+    "ODOM_STALE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "scan stops",
+   "expected": "SCAN_STALE",
+   "reported": [
+    "SCAN_STALE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "controller_server inactive",
+   "expected": "NODE_INACTIVE",
+   "reported": [
+    "NODE_INACTIVE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "goals keep being cancelled",
+   "expected": "GOAL_FLAPPING",
+   "reported": [
+    "GOAL_FLAPPING"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "cmd_vel zero during a goal",
+   "expected": "CMD_ZERO",
+   "reported": [
+    "CMD_ZERO"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "nobody listens to cmd_vel",
+   "expected": "NO_CMD_SUBSCRIBER",
+   "reported": [
+    "NO_CMD_SUBSCRIBER"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "cmd_vel moving but odom frozen",
+   "expected": "CMD_NO_MOTION",
+   "reported": [
+    "CMD_NO_MOTION"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "nav2_doctor",
+   "scenario": "wrong namespace",
+   "expected": "TF_NONE",
+   "reported": [
+    "NODE_MISSING",
+    "ODOM_NONE",
+    "SCAN_NONE",
+    "TF_NONE"
+   ],
+   "passed": true,
+   "other": [
+    "NODE_MISSING",
+    "ODOM_NONE",
+    "SCAN_NONE"
+   ]
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "healthy arm",
+   "expected": null,
+   "reported": [],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "joint_states freeze",
+   "expected": "JOINT_STATES_STALE",
+   "reported": [
+    "JOINT_STATES_STALE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "arm controller inactive",
+   "expected": "CTRL_INACTIVE",
+   "reported": [
+    "CTRL_INACTIVE",
+    "NO_ACTIVE_ARM_CTRL"
+   ],
+   "passed": true,
+   "other": [
+    "NO_ACTIVE_ARM_CTRL"
+   ]
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "trajectory executing but joints do not move",
+   "expected": "TRAJ_STALLED",
+   "reported": [
+    "TRAJ_STALLED"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "move_group without a planning scene",
+   "expected": "NO_PLANNING_SCENE",
+   "reported": [
+    "NOISY_JOINTS",
+    "NO_PLANNING_SCENE"
+   ],
+   "passed": true,
+   "other": [
+    "NOISY_JOINTS"
+   ]
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "MoveIt goal aborted",
+   "expected": "MOVEIT_PLAN_FAILED",
+   "reported": [
+    "MOVEIT_PLAN_FAILED"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "armdoc",
+   "scenario": "move_group logs an unreachable controller action",
+   "expected": "LOG_ACTION_NOT_CONNECTED",
+   "reported": [
+    "LOG_ACTION_NOT_CONNECTED"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "healthy camera",
+   "expected": null,
+   "reported": [],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "very dark image",
+   "expected": "IMAGE_DARK",
+   "reported": [
+    "IMAGE_DARK"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "pixels frozen, real clock",
+   "expected": "IMAGE_FROZEN",
+   "reported": [
+    "IMAGE_FROZEN"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "pixels frozen, sim clock",
+   "expected": "IMAGE_STATIC",
+   "reported": [
+    "IMAGE_STATIC"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "camera stops",
+   "expected": "STREAM_STALE",
+   "reported": [
+    "STREAM_STALE"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "no camera_info",
+   "expected": "NO_CAMERA_INFO",
+   "reported": [
+    "NO_CAMERA_INFO"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "mostly invalid depth",
+   "expected": "DEPTH_POOR",
+   "reported": [
+    "DEPTH_POOR"
+   ],
+   "passed": true,
+   "other": []
+  },
+  {
+   "doctor": "percept_doctor",
+   "scenario": "nothing on the namespace",
+   "expected": "NO_SENSORS",
+   "reported": [
+    "NO_SENSORS"
+   ],
+   "passed": true,
+   "other": []
+  }
+ ]
+}

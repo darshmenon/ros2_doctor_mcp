@@ -96,6 +96,10 @@ ROS2_DOCTOR_ARM_CMD="ros2 run armdoc armdoc"
 - The server runs them as subprocesses with a hard timeout and a clamped watch time. There is no tool that publishes, calls a mutating service, or sends a goal.
 - Pairs well with a control-oriented ROS MCP server: let that one move the robot, and use this one to find out why it did not.
 
+## Scoreboard
+
+[docs/scoreboard.md](docs/scoreboard.md): 23 injected faults across nav2_doctor, armdoc and percept_doctor, each with the finding code fixed in advance, plus 5 healthy controls. All 23 were named by the doctor that owns them and all 5 controls stayed free of errors and warnings. The graphs are the synthetic fakes from each doctor's integration tests, so this is a regression table for the rules on the fault patterns they model, not recall on a real robot (those faults were chosen with the rules in hand). A few scenarios also raise a second, related code (a wrong namespace cascades into `ODOM_NONE`, `SCAN_NONE`, `NODE_MISSING`); the table lists everything reported. Re-run it with `python3 scripts/scoreboard.py` in a sourced ROS 2 shell with the doctors cloned next to each other.
+
 ## Tests
 
 ```bash
