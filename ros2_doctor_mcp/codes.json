@@ -223,11 +223,32 @@
    "next_step": "slow the trajectory (velocity scaling) or raise the URDF velocity limit"
   }
  ],
+ "LOG_ACTION_NOT_CONNECTED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "move_group cannot reach the controller's follow_joint_trajectory action: the controller is inactive or named differently from moveit_controllers.yaml; `ros2 control list_controllers`, `ros2 action list`"
+  }
+ ],
+ "LOG_EXEC_ABORTED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the controller aborted or rejected the trajectory: read the joint_trajectory_controller log just before this line (tolerance, invalid start, or an inactive state)"
+  }
+ ],
  "LOG_LOOP_SLOW": [
   {
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "controller loop is missing its rate: machine overloaded or controller_frequency too high for the plugin"
+  }
+ ],
+ "LOG_NO_CONTROLLER": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "move_group has no controller for the planned joints: compare moveit_controllers.yaml joint lists with the ros2_control controllers (armdoc also flags MOVEIT_CTRL_MISMATCH)"
   }
  ],
  "LOG_NO_PROGRESS": [
@@ -244,6 +265,20 @@
    "next_step": "planner_server cannot make a path: the goal may be in an obstacle or unreachable; check the global costmap and the goal pose"
   }
  ],
+ "LOG_PLAN_GOAL_INVALID": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "MoveIt cannot sample a valid goal: the target pose is in collision, out of reach or outside joint limits; try another pose, check the planning scene and the IK solver settings"
+  }
+ ],
+ "LOG_ROBOT_STATE_STALE": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "move_group is not getting fresh joint_states: the broadcaster is down, a clock mismatch (use_sim_time), or a remapped topic"
+  }
+ ],
  "LOG_SENSOR_OUT_OF_BOUNDS": [
   {
    "doctor": "nav2_doctor",
@@ -251,11 +286,32 @@
    "next_step": "a sensor origin is outside the costmap, so it cannot raytrace: enlarge the costmap, or check the sensor frame height and TF"
   }
  ],
+ "LOG_START_DEVIATES": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the trajectory starts away from where the arm really is: stale joint_states, a controller that moved after planning, or too tight allowed_start_tolerance; re-plan, or check the joint_states rate"
+  }
+ ],
+ "LOG_START_STATE_BAD": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the planning start state is in collision or out of bounds: the arm is touching something in the scene, or joint_states disagrees with the model; check the planning scene and the joint limits"
+  }
+ ],
  "LOG_TF_LOOKUP": [
   {
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "a node cannot look up a transform (missing frame, extrapolation): `ros2 run tf2_tools view_frames`, check frame names and use_sim_time on every node"
+  }
+ ],
+ "LOG_TOLERANCE_VIOLATED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the arm did not follow the trajectory within tolerance: too tight path or goal tolerances, a slow or saturated joint, or load; loosen constraints.*_tolerance or slow the trajectory"
   }
  ],
  "LOW_RATE": [
