@@ -58,7 +58,7 @@ claude mcp add ros2-doctor -- docker run -i --rm --net=host -e ROS_DOMAIN_ID=0 r
 cd ~/ros2_ws/src && git clone https://github.com/darshmenon/nav2_doctor.git && git clone https://github.com/darshmenon/armdoc.git
 cd .. && colcon build --packages-select nav2_doctor armdoc
 
-pip install git+https://github.com/darshmenon/ros2_doctor_mcp.git     # or `pip install ros2-doctor-mcp` once it is on PyPI
+pip install ros2-doctor-mcp      # latest main instead: pip install git+https://github.com/darshmenon/ros2_doctor_mcp.git
 ```
 
 Run the server from a shell where ROS 2 and your workspace are sourced.
@@ -113,6 +113,5 @@ The unit tests stub the subprocess, so they need neither ROS nor a robot. The Na
 - fault injectors (nav2_fault_inject, armchaos) are deliberately not exposed: this server stays read-only
 - merged node logs tied to a finding
 - multi-robot: one call per namespace
-- the first PyPI release (the package builds and passes `twine check`; publishing waits on a trusted publisher, see `.github/workflows/release.yml`)
 
 License: Apache-2.0.
