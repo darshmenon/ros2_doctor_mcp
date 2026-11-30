@@ -44,8 +44,9 @@ def arm_ready(ns: str = "", moveit: bool = False, seconds: float = 10.0, domain_
 
 @mcp.tool()
 def diagnose_slam(ns: str = "", seconds: float = 8.0, domain_id: int | None = None, baseline: str | None = None) -> dict:
-    """Watch a running SLAM (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) and report map stalls, lost
-    tracking, odometry drift and missing loop closures. Read-only. Uses slam_doctor."""
+    """Watch a running SLAM (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) and report a missing map or
+    map->odom, lost or flapping tracking, map stalls and resets, large or bursty map corrections, odometry drift and
+    silent odometry or laser scans. Read-only. Uses slam_doctor."""
     return core.run("slam", ns=ns, seconds=seconds, domain_id=domain_id, baseline=baseline)
 
 

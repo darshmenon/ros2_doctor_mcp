@@ -186,7 +186,7 @@ def analyze_trajectory(path, urdf=None, rate=None, runner=subprocess.run):
             runner(args, capture_output=True, text=True, timeout=120)
             doc = json.load(open(out))
         except (FileNotFoundError, ValueError, OSError):
-            return {"ok": None, "error": "trajlens failed or is not installed (pip install trajlens)"}
+            return {"ok": None, "error": "trajlens failed or is not installed (pip install git+https://github.com/darshmenon/trajlens)"}
         except subprocess.TimeoutExpired:
             return {"ok": None, "error": "trajlens did not finish in time"}
     findings = [{"level": f.get("level"), "code": f.get("code"), "msg": f.get("message"), "hint": f.get("hint")}
@@ -216,7 +216,7 @@ def analyze_force(path, cols=None, runner=subprocess.run):
             runner(args, capture_output=True, text=True, timeout=120)
             doc = json.load(open(out))
         except (FileNotFoundError, ValueError, OSError):
-            return {"ok": None, "error": "forcetrace failed or is not installed (pip install forcetrace)"}
+            return {"ok": None, "error": "forcetrace failed or is not installed (pip install git+https://github.com/darshmenon/forcetrace)"}
         except subprocess.TimeoutExpired:
             return {"ok": None, "error": "forcetrace did not finish in time"}
     findings = []
@@ -243,7 +243,7 @@ def check_reach(x, y, z, arm="ur3", tool_length=0.0, runner=subprocess.run):
     try:
         p = runner(args, capture_output=True, text=True, timeout=120)
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return {"ok": None, "error": "reachlens did not run (pip install reachlens, needs MuJoCo)"}
+        return {"ok": None, "error": "reachlens did not run (pip install git+https://github.com/darshmenon/reachlens, needs MuJoCo)"}
     m = re.search(r"(UN)?REACHABLE\s+pos_err=([\d.]+) mm\s+ori_err=([\d.]+) deg", p.stdout)
     if not m:
         return {"ok": None, "error": "could not read reachlens output", "stderr": p.stderr[-300:]}

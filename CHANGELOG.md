@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Fixed: the errors for a missing trajlens, forcetrace or reachlens told users to install them from PyPI by name. They now give the GitHub install (`pip install git+https://github.com/darshmenon/<name>`).
+- Fixed: the `diagnose_slam` description promised a missing-loop-closure finding that slam_doctor does not have; it now lists what slam_doctor reports.
+- The package description now names everything covered, not only Nav2 and arms.
 
 ## 0.1.1
 - First release on PyPI.

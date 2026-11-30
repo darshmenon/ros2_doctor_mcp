@@ -301,3 +301,16 @@ def test_diagnose_all_applies_a_baseline_only_to_doctors_that_have_one(tmp_path,
     r = core.diagnose_all(baseline="lab", runner=runner)
     assert r["baseline"] == {"name": "lab", "applied_to": ["nav2"]}
     assert sum("--baseline" in c for c in calls) == 1
+
+
+def test_missing_offline_tools_point_to_the_github_install(tmp_path):
+    def nope(*a, **k):
+        raise FileNotFoundError()
+    f = tmp_path / "t.csv"
+    f.write_text("t,j1\n0,0\n")
+    errors = {"trajlens": core.analyze_trajectory(str(f), runner=nope)["error"],
+              "forcetrace": core.analyze_force(str(f), runner=nope)["error"],
+              "reachlens": core.check_reach(0.3, 0.1, 0.2, runner=nope)["error"]}
+    for name, error in errors.items():
+        assert f"pip install git+https://github.com/darshmenon/{name}" in error
+        assert f"pip install {name}" not in error

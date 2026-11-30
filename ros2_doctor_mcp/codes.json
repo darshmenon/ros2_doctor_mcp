@@ -27,6 +27,13 @@
    "next_step": "sync clocks (chrony) or set use_sim_time consistently on every node"
   }
  ],
+ "CLOCK_STALLED": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check that the simulator is unpaused and the /clock bridge is running"
+  }
+ ],
  "CLOUD_EMPTY": [
   {
    "doctor": "percept_doctor",
@@ -104,6 +111,27 @@
    "next_step": "few corners in view (blank wall/floor): a feature-based SLAM will lose tracking here"
   }
  ],
+ "FILTER_BAD_LIMIT": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check the mask encoding and base/multiplier: in map_server scale mode black pixels are 100 and white are 0"
+  }
+ ],
+ "FILTER_BELOW_MIN_SPEED": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "raise the mask speed floor to at least min_speed/max_speed (for both xy and theta), or lower DWB min_speed_xy / min_speed_theta"
+  }
+ ],
+ "FILTER_MOSTLY_SLOW": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "view the mask in RViz; in map_server scale mode black pixels are 100 and white are 0, so a mask written the other way round slows free ground"
+  }
+ ],
  "FILTER_NO_INFO": [
   {
    "doctor": "nav2_doctor",
@@ -160,11 +188,25 @@
    "next_step": "restart the camera driver; a stuck pipeline keeps republishing the last frame, often with fresh stamps (seen on ZED X)"
   }
  ],
+ "IMAGE_NONE": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "no camera frames: check the --image topic name, the camera driver and QoS"
+  }
+ ],
  "IMAGE_SATURATED": [
   {
    "doctor": "percept_doctor",
    "mcp_tool": "diagnose_perception",
    "next_step": "lower exposure/gain or avoid direct light into the lens"
+  }
+ ],
+ "IMAGE_STALE": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "camera frames stopped: check the camera driver"
   }
  ],
  "IMAGE_STATIC": [
@@ -328,6 +370,13 @@
    "next_step": "no /map seen: is the SLAM node running and publishing in this namespace?"
   }
  ],
+ "MAP_RESET": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "the map lost most of its free space: did the SLAM node crash and respawn? Check its log; reload a saved map or re-explore"
+  }
+ ],
  "MAP_STALL": [
   {
    "doctor": "nav2_doctor",
@@ -338,6 +387,20 @@
    "doctor": "slam_doctor",
    "mcp_tool": "diagnose_slam",
    "next_step": "map stopped growing while the robot moves: check /map publisher, SLAM node queue, and tracking state"
+  }
+ ],
+ "MIN_RATE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a topic is below the rate you set with --min-rate: check the publisher's CPU load, bridge throttling or driver settings; `ros2 topic hz <topic>`"
+  }
+ ],
+ "MIN_RATE_SILENT": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "nothing arrives on a topic named with --min-rate: check the name and namespace, `ros2 topic info <topic> -v` (publisher and QoS)"
   }
  ],
  "MOVEIT_CTRL_MISMATCH": [
@@ -380,6 +443,13 @@
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "wait for startup to finish; if it persists the lifecycle_manager is stuck"
+  }
+ ],
+ "NODE_UNRESPONSIVE": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "the process is hung, paused or overloaded; check its CPU use and log, then restart it"
   }
  ],
  "NOISY_JOINTS": [
@@ -490,6 +560,11 @@
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "odometry source stopped; check the base driver or sim bridge"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "odometry stopped: check the base driver or sim bridge"
   }
  ],
  "OVEREXPOSED": [
@@ -550,6 +625,13 @@
    "next_step": "find what keeps failing planning/control: read planner/controller logs, check costmap for phantom obstacles, loosen goal tolerance"
   }
  ],
+ "SCAN_FRAME_NO_TF": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "publish the lidar mount transform (static_transform_publisher / robot_state_publisher) from base_link to the scan frame_id; compare with `ros2 run tf2_tools view_frames`"
+  }
+ ],
  "SCAN_NONE": [
   {
    "doctor": "nav2_doctor",
@@ -562,6 +644,11 @@
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "lidar stopped; check the driver or sim bridge"
+  },
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "laser scans stopped: check the lidar driver or sim bridge"
   }
  ],
  "SCAN_TF_AHEAD": [
@@ -569,6 +656,13 @@
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "TF is lagging the laser (slow sim / overloaded TF publisher): consumers doing lookup at the scan stamp fail with \"extrapolation into the future\" - slow the sim down, fix the TF source rate, or let consumers fall back to the latest transform"
+  }
+ ],
+ "SPEED_LIMIT_UNHEARD": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "set controller_server `speed_limit_topic` to the topic the SpeedFilter publishes (its `speed_limit_topic`); check with `ros2 topic info <topic> -v`"
   }
  ],
  "STREAM_LAG": [
