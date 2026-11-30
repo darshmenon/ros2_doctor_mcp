@@ -3,7 +3,26 @@
 [![CI](https://github.com/darshmenon/ros2_doctor_mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/darshmenon/ros2_doctor_mcp/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 
-An MCP server that answers **"why isn't my robot moving?"** for ROS 2. Most ROS MCP servers *control* a robot (publish, call services, send goals). This one only *diagnoses*: it is read-only, never publishes, and never changes anything, so it is safe to point an agent at a running robot.
+**Use it when** your ROS 2 robot isn't working and you want an AI assistant such as Claude or Cursor to find out why.
+
+**What it does:** it is an MCP server (MCP is the plug-in interface assistants use to call tools). It runs the Nav2 (navigation), arm, SLAM (mapping) and camera checks and returns one list of problems. It is read-only: it sends nothing to the robot and changes nothing on it.
+
+**What you get back:** findings, errors first. From a real `diagnose_robot` result on a simulated UR3 arm whose controller was switched off (`docs/demo_raw.txt`):
+
+```
+"summary": "2 error(s), 0 warning(s) across arm",
+"findings": [
+  {"level": "ERROR", "code": "CTRL_INACTIVE", "source": "arm", ...
+  {"level": "ERROR", "code": "NO_ACTIVE_ARM_CTRL", "source": "arm", ...
+```
+
+**First command,** after [installing from source](#install) (the [Docker](#install) route has its own command):
+
+```bash
+claude mcp add ros2-doctor -- ros2-doctor-mcp
+```
+
+Then ask: *"The robot on domain 77 won't move. Why?"* (the domain is your `ROS_DOMAIN_ID`). Other MCP clients: see [the JSON form](#use-with-claude-code).
 
 ![diagnose_robot on a UR3 with MoveIt: healthy, then the arm controller deactivated](docs/demo.gif)
 
@@ -15,13 +34,13 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 
 | Tool | Wraps | Answers |
 |---|---|---|
-| `diagnose_robot` | all of the below | **start here**: detects which stacks are on the domain (Nav2, an arm, MoveIt, SLAM, cameras), runs every doctor that applies in parallel, returns one merged verdict, errors first, each finding tagged with its source |
+| `diagnose_robot` | the four live doctors | **start here**: detects which stacks are on the domain (Nav2, an arm, MoveIt, SLAM, cameras), runs the Nav2, arm, SLAM and camera doctors that apply in parallel, returns one merged verdict, errors first, each finding tagged with its source |
 | `diagnose_nav2` | [nav2_doctor](https://github.com/darshmenon/nav2_doctor) | stale TF, dead odom or scan, inactive Nav2 servers, no `cmd_vel`, flapping goals, no progress |
 | `nav2_ready` | `nav2_doctor --ready` | pre-flight: can this stack navigate right now? |
 | `diagnose_arm` | [armdoc](https://github.com/darshmenon/armdoc) | inactive controller, silent `/joint_states`, joint at a limit, stalled trajectory, missing `move_group` |
 | `arm_ready` | `armdoc --ready` | pre-flight for a ros2_control arm |
 | `diagnose_perception` | [percept_doctor](https://github.com/darshmenon/percept_doctor) | cameras, depth and point clouds: dead or stale streams, low rate, dark or frozen images, invalid depth, empty clouds, missing `camera_info` |
-| `diagnose_slam` | [slam_doctor](https://github.com/darshmenon/slam_doctor) | SLAM health: map stalls, lost tracking, odometry drift, no loop closures (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) |
+| `diagnose_slam` | [slam_doctor](https://github.com/darshmenon/slam_doctor) | SLAM health: map stalls and resets, lost tracking, large or frequent map corrections, odometry drift, silent odometry or scans (slam_toolbox, Cartographer, RTAB-Map, ORB-SLAM3) |
 | `analyze_force` | [forcetrace](https://github.com/darshmenon/forcetrace) | offline: did a peg-in-hole or press run jam or insert, peak and steady force, time in contact |
 | `check_reach` | [reachlens](https://github.com/darshmenon/reachlens) | offline: can a UR3 or UR5e reach this tool-down pose? IK error, manipulability, joint-limit margin |
 | `score_map` | [nav_explore_eval](https://github.com/darshmenon/nav_explore_eval) | offline: coverage, wall recall and precision of a saved map against ground truth |
@@ -42,7 +61,7 @@ Every row except `by design` comes from a run on a UR3 + MoveIt or Nav2 Gazebo s
 
 ## Install
 
-**Docker** (ROS 2 Humble and the doctors are built in; nothing else to install):
+**Docker** (nothing else to install for the live checks). The image holds ROS 2 Humble and four doctors: nav2_doctor, armdoc, slam_doctor and percept_doctor. The offline tools behind `analyze_force`, `check_reach`, `score_map` and `analyze_trajectory` are **not** included, so those four tools return an error there.
 
 ```bash
 docker build -t ros2-doctor-mcp https://github.com/darshmenon/ros2_doctor_mcp.git
@@ -51,17 +70,30 @@ claude mcp add ros2-doctor -- docker run -i --rm --net=host -e ROS_DOMAIN_ID=0 r
 
 `--net=host` lets the container see robots on this machine; set `ROS_DOMAIN_ID` to match yours (or pass `domain_id` in a tool call). The image uses UDP-only Fast DDS, because shared memory does not work between a container and the host (discovery succeeds but no data arrives).
 
-**From source** (you already have ROS 2):
+**From source** (you already have ROS 2; Python 3.10 or newer):
 
 ```bash
-# a ROS 2 install with the doctors you want
-cd ~/ros2_ws/src && git clone https://github.com/darshmenon/nav2_doctor.git && git clone https://github.com/darshmenon/armdoc.git
-cd .. && colcon build --packages-select nav2_doctor armdoc
+source /opt/ros/humble/setup.bash               # use your distro
+mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
+for r in nav2_doctor armdoc slam_doctor percept_doctor; do git clone https://github.com/darshmenon/$r.git; done
+cd .. && colcon build --packages-select nav2_doctor armdoc slam_doctor percept_doctor && source install/setup.bash
 
+/usr/bin/python3 -m venv --system-site-packages ~/doctor-venv && source ~/doctor-venv/bin/activate   # the Python your ROS uses
 pip install ros2-doctor-mcp      # latest main instead: pip install git+https://github.com/darshmenon/ros2_doctor_mcp.git
 ```
 
-Run the server from a shell where ROS 2 and your workspace are sourced.
+For the offline tools, install these into the same environment:
+
+```bash
+pip install nav_explore_eval \
+    git+https://github.com/darshmenon/forcetrace \
+    git+https://github.com/darshmenon/reachlens \
+    git+https://github.com/darshmenon/trajlens      # the PyPI package named trajlens is an unrelated project
+```
+
+`check_reach` also needs an arm model file, see [reachlens: Models](https://github.com/darshmenon/reachlens#models).
+
+Run the server from a shell where ROS 2, your workspace and the virtual environment are active.
 
 ## Use with Claude Code
 
@@ -79,7 +111,7 @@ Then ask: *"The robot on domain 77 won't move. Why?"* and the agent calls `diagn
 
 ## Configuration
 
-The doctors are found on `PATH` (`nav2_doctor`, `armdoc`), else through `ros2 run`. Override either with an environment variable:
+The four live doctors are found on `PATH`, else through `ros2 run`; the offline tools on `PATH`, else with `python3 -m`. Override any of them with an environment variable (`ROS2_DOCTOR_NAV2_CMD`, `_ARM_CMD`, `_SLAM_CMD`, `_PERCEPTION_CMD`, `_TRAJLENS_CMD`, `_FORCETRACE_CMD`, `_REACHLENS_CMD`, `_NAVEVAL_CMD`), for example:
 
 ```bash
 ROS2_DOCTOR_NAV2_CMD="python3 -m nav2_doctor.doctor"
