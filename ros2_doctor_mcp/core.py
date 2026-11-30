@@ -1,5 +1,6 @@
 """Run the read-only robot doctors as subprocesses and normalise their JSON into one shape."""
 import json
+import math
 import os
 import re
 import shlex
@@ -65,14 +66,17 @@ def parse(kind, stdout):
                 continue
     if doc is None:
         return None
-    findings = doc["findings"] if isinstance(doc, dict) else doc
+    findings = doc.get("findings") if isinstance(doc, dict) else doc
+    if not isinstance(findings, list):
+        return None
     out = [{"level": f.get("level"), "code": f.get("code"), "msg": f.get("msg"), "hint": f.get("hint")}
-           for f in findings]
+           for f in findings if isinstance(f, dict)]
     out.sort(key=lambda f: LEVEL_RANK.get(f["level"], 9))   # causes (errors) before noise
     return {"ok": not any(f["level"] == "ERROR" for f in out), "findings": out}
 
 
 def run(kind, ns="", seconds=8.0, ready=False, moveit=False, domain_id=None, baseline=None, runner=subprocess.run):
+    seconds = max(1.0, min(float(seconds), MAX_SECONDS))      # the same value the doctor gets, so the timeout always exceeds it
     try:
         if baseline and not os.path.exists(baseline_path(kind, baseline)):
             return {"ok": None, "error": f"no {kind} baseline named {baseline!r}: record one with learn_baseline while the robot is healthy "
@@ -122,10 +126,10 @@ def learn_baseline(kind, name="default", ns="", seconds=30.0, domain_id=None, ru
                 "exit_code": p.returncode, "stderr": p.stderr[-400:]}
     try:
         with open(path) as f:
-            streams = json.load(f)["streams"]
-    except (OSError, ValueError, KeyError):
+            streams = {k: v["hz"] for k, v in json.load(f)["streams"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return {"ok": False, "error": "the baseline file could not be read back"}
-    return {"ok": True, "kind": kind, "name": name, "streams": {k: v["hz"] for k, v in streams.items()}, "summary": line}
+    return {"ok": True, "kind": kind, "name": name, "streams": streams, "summary": line}
 
 
 def list_baselines():
@@ -138,7 +142,7 @@ def list_baselines():
         try:
             with open(os.path.join(d, fn)) as f:
                 streams = {k: v["hz"] for k, v in json.load(f)["streams"].items()}
-        except (OSError, ValueError, KeyError):
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         out.append({"name": m.group(1), "kind": m.group(2), "streams": streams})
     return {"directory": d, "baselines": out}
@@ -254,9 +258,14 @@ def check_reach(x, y, z, arm="ur3", tool_length=0.0, runner=subprocess.run):
         return {"ok": None, "error": "could not read reachlens output", "stderr": p.stderr[-300:]}
     res = {"ok": m.group(1) is None, "reachable": m.group(1) is None, "pos_err_mm": float(m.group(2)),
            "ori_err_deg": float(m.group(3))}
-    extra = re.search(r"manipulability=([\d.eE+-]+)\s+cond=([\d.eE+-]+)\s+limit_margin=([\d.eE+-]+)", p.stdout)
+    extra = re.search(r"manipulability=([\w.+-]+)\s+cond=([\w.+-]+)\s+limit_margin=([\w.+-]+)", p.stdout)
     if extra:
-        res.update(manipulability=float(extra.group(1)), cond=float(extra.group(2)), limit_margin=float(extra.group(3)))
+        try:
+            vals = [float(g) for g in extra.groups()]
+        except ValueError:
+            vals = None
+        if vals:       # cond is inf at a singularity: report None, never a non-JSON Infinity
+            res.update(manipulability=vals[0], cond=vals[1] if math.isfinite(vals[1]) else None, limit_margin=vals[2])
     q = re.search(r"q = \[([^\]]*)\]", p.stdout)
     if q and res["reachable"]:
         res["joint_angles_rad"] = [float(v) for v in q.group(1).split(",")]

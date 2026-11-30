@@ -321,3 +321,38 @@ def test_check_reach_gives_install_hint_when_module_is_missing():
         return subprocess.CompletedProcess(args, 1, "", "/usr/bin/python3: No module named reachlens\n")
     r = core.check_reach(0.3, 0.1, 0.2, runner=missing)
     assert r["ok"] is None and "pip install" in r["error"]
+
+
+def test_run_timeout_follows_the_clamped_seconds():
+    seen = {}
+
+    def runner(args, **kw):
+        seen.update(kw)
+        return SimpleNamespace(stdout='{"findings": []}', stderr="", returncode=0)
+    core.run("nav2", seconds=-100, runner=runner)
+    assert seen["timeout"] == 61.0
+    core.run("nav2", seconds=float("nan"), runner=runner)
+    assert seen["timeout"] == 61.0
+    core.run("nav2", seconds=1e9, runner=runner)
+    assert seen["timeout"] == core.MAX_SECONDS + 60
+
+
+def test_list_baselines_skips_malformed_files(tmp_path, monkeypatch):
+    monkeypatch.setenv("ROS2_DOCTOR_BASELINE_DIR", str(tmp_path))
+    (tmp_path / "a.nav2.json").write_text('{"streams":{"x":5}}')
+    (tmp_path / "b.nav2.json").write_text('{"streams":[]}')
+    (tmp_path / "c.arm.json").write_text('{"streams":{"joint_states":{"hz":50}}}')
+    assert [b["name"] for b in core.list_baselines()["baselines"]] == ["c"]
+
+
+def test_parse_ignores_documents_without_a_findings_list():
+    assert core.parse("nav2", '{"ok": true}') is None
+    assert core.parse("nav2", '[1, {"level": "WARN", "code": "X"}]')["findings"][0]["code"] == "X"
+
+
+def test_check_reach_at_a_singularity_reports_no_infinity():
+    out = ("REACHABLE  pos_err=0.10 mm  ori_err=0.01 deg\nmanipulability=0.0000  cond=inf  limit_margin=0.50\n"
+           "q = [0.0, 1.0]\n")
+    r = core.check_reach(0.1, 0.1, 0.1, runner=fake(out))
+    assert r["cond"] is None and r["manipulability"] == 0.0 and r["limit_margin"] == 0.5
+    json.dumps(r, allow_nan=False)
