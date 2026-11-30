@@ -314,3 +314,10 @@ def test_missing_offline_tools_point_to_the_github_install(tmp_path):
     for name, error in errors.items():
         assert f"pip install git+https://github.com/darshmenon/{name}" in error
         assert f"pip install {name}" not in error
+
+
+def test_check_reach_gives_install_hint_when_module_is_missing():
+    def missing(args, **kw):
+        return subprocess.CompletedProcess(args, 1, "", "/usr/bin/python3: No module named reachlens\n")
+    r = core.check_reach(0.3, 0.1, 0.2, runner=missing)
+    assert r["ok"] is None and "pip install" in r["error"]

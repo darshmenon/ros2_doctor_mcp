@@ -236,6 +236,9 @@ def _tool(env, exe, module_cmd):
     return [exe] if shutil.which(exe) else module_cmd
 
 
+REACH_HINT = "reachlens did not run (pip install git+https://github.com/darshmenon/reachlens, needs MuJoCo)"
+
+
 def check_reach(x, y, z, arm="ur3", tool_length=0.0, runner=subprocess.run):
     """Can a UR arm reach a tool-down pose? IK in MuJoCo through reachlens. Offline, no robot needed."""
     args = _tool("ROS2_DOCTOR_REACHLENS_CMD", "reachlens", ["python3", "-m", "reachlens"]) + [
@@ -243,7 +246,9 @@ def check_reach(x, y, z, arm="ur3", tool_length=0.0, runner=subprocess.run):
     try:
         p = runner(args, capture_output=True, text=True, timeout=120)
     except (FileNotFoundError, subprocess.TimeoutExpired):
-        return {"ok": None, "error": "reachlens did not run (pip install git+https://github.com/darshmenon/reachlens, needs MuJoCo)"}
+        return {"ok": None, "error": REACH_HINT}
+    if "No module named" in (p.stderr or ""):   # the `python3 -m` fallback runs, then fails to import
+        return {"ok": None, "error": REACH_HINT, "stderr": p.stderr[-300:]}
     m = re.search(r"(UN)?REACHABLE\s+pos_err=([\d.]+) mm\s+ori_err=([\d.]+) deg", p.stdout)
     if not m:
         return {"ok": None, "error": "could not read reachlens output", "stderr": p.stderr[-300:]}
@@ -288,7 +293,7 @@ def detect(nodes, services=(), topics=()):
 
 
 def diagnose_all(ns="", seconds=8.0, domain_id=None, baseline=None, runner=subprocess.run):
-    """Run nav2_doctor, armdoc and slam_doctor on whatever is present and merge the findings."""
+    """Run nav2_doctor, armdoc, slam_doctor and percept_doctor on whatever is present and merge the findings."""
     from concurrent.futures import ThreadPoolExecutor
     g = graph(domain_id=domain_id, runner=runner)
     if "error" in g:
