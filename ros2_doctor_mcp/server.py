@@ -1,5 +1,8 @@
 """MCP server: ask 'why isn't my robot moving?' and get a diagnosis. Read-only, never publishes."""
-from mcp.server.fastmcp import FastMCP
+try:  # mcp 2.x renamed FastMCP to MCPServer; the decorator API is unchanged
+    from mcp.server import MCPServer as FastMCP
+except ImportError:  # mcp 1.x
+    from mcp.server.fastmcp import FastMCP
 
 from . import core
 

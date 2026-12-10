@@ -9,7 +9,7 @@ description = "MCP server that diagnoses ROS 2 robots (Nav2, ros2_control and Mo
 readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.10"
-dependencies = ["mcp>=1.2,<2"]
+dependencies = ["mcp>=1.2"]
 
 [project.optional-dependencies]
 test = ["pytest"]
