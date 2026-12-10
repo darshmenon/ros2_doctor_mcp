@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `--transport streamable-http|sse` with `--host` (default 127.0.0.1) and `--port` (default 8000) for remote robots such as a Jetson without Docker stdio. No authentication: keep it on localhost or behind a tunnel. Initialize returns HTTP 200 on mcp 2.3.0 and 1.29.0.
 - Works with mcp 2.x: the server imports `MCPServer` (renamed from `FastMCP`) and falls back to `FastMCP` on 1.x; the `<2` pin is gone. Checked on mcp 2.3.0 and 1.29.0: 15 tools, 1 prompt, 1 resource on both.
 - Fixed: the errors for a missing trajlens, forcetrace or reachlens told users to install them from PyPI by name. They now give the GitHub install (`pip install git+https://github.com/darshmenon/<name>`).
 - Fixed: the `diagnose_slam` description promised a missing-loop-closure finding that slam_doctor does not have; it now lists what slam_doctor reports.

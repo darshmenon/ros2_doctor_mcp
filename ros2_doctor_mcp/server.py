@@ -136,8 +136,23 @@ def why_isnt_my_robot_moving(domain_id: int = 0, ns: str = "") -> str:
             "these tools are read-only, so propose fixes rather than running them.")
 
 
-def main():
-    mcp.run()
+def main(argv=None):
+    """stdio by default (Claude Code, Docker stdio). --transport streamable-http|sse serves a remote robot (Jetson)
+    over the network; there is no authentication, so bind to localhost or put it behind a tunnel/VPN."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="ros2-doctor-mcp")
+    ap.add_argument("--transport", choices=("stdio", "streamable-http", "sse"), default="stdio")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8000)
+    a = ap.parse_args(argv)
+    if a.transport == "stdio":
+        mcp.run()
+        return
+    try:                                  # mcp 1.x: host/port live in settings
+        mcp.settings.host, mcp.settings.port = a.host, a.port
+        mcp.run(transport=a.transport)
+    except ValueError:                    # mcp 2.x: no such settings, they are passed to the transport
+        mcp.run(transport=a.transport, host=a.host, port=a.port)
 
 
 if __name__ == "__main__":
