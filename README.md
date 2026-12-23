@@ -171,6 +171,10 @@ The unit tests stub the subprocess, so they need neither ROS nor a robot. The Na
 - merged node logs tied to a finding
 - multi-robot: one call per namespace
 
+## Tested on
+
+- 2026-12-18: `python3 -m pytest -q` on Python 3.10.12 with ROS 2 Humble sourced: 36 passed, 1 skipped. The tests stub the subprocess; no robot, simulator or live ROS graph was used.
+
 License: Apache-2.0.
 
 ## Works well with
