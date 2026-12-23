@@ -122,6 +122,10 @@ ROS2_DOCTOR_ARM_CMD="ros2 run armdoc armdoc"
 
 `nav2_fault_inject` and `armchaos` deliberately break a running robot, so they stay out of a read-only server. `ctrlbench` is a long benchmark, not a quick question.
 
+## How it differs from other ROS 2 MCP servers
+
+Most open ROS MCP servers expose the graph (nodes, topics, services, parameters, transforms) and many can also publish or call services, sometimes behind a read-only switch. This one has no write path at all, and instead of raw introspection it returns diagnosis findings (codes with a plain explanation) from the doctors. A test checks the package source for publishers, service clients and goal senders.
+
 ## Safety
 
 - The wrapped doctors only subscribe to topics and query lifecycle or controller state.
@@ -147,3 +151,15 @@ The unit tests stub the subprocess, so they need neither ROS nor a robot. The Na
 - multi-robot: one call per namespace
 
 License: Apache-2.0.
+
+## Works well with
+
+| Repo | How |
+|---|---|
+| [nav2_doctor](https://github.com/darshmenon/nav2_doctor) | tool it calls |
+| [armdoc](https://github.com/darshmenon/armdoc) | tool it calls |
+| [slam_doctor](https://github.com/darshmenon/slam_doctor) | tool it calls |
+| [percept_doctor](https://github.com/darshmenon/percept_doctor) | tool it calls |
+| [ros2-doctor-tools](https://github.com/darshmenon/ros2-doctor-tools) | index of the tools |
+
+More robotics tools and stacks: [github.com/darshmenon](https://github.com/darshmenon?tab=repositories). If this helps you, a star on the repos you use is appreciated.
