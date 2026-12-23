@@ -6,7 +6,7 @@ except ImportError:  # mcp 1.x
 
 from mcp.types import ToolAnnotations
 
-from . import core
+from . import core, extras
 
 # every tool only reads the robot graph or files; learn_baseline also writes one local baseline file
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
@@ -86,6 +86,68 @@ def score_map(map_yaml: str, truth_yaml: str, align: bool = False) -> dict:
     """Score a saved occupancy map (map_saver .yaml) against a ground-truth map: coverage, wall recall and
     precision, false-free area. align=true searches for the best translation first. Offline (nav_explore_eval)."""
     return core.score_map(map_yaml, truth_yaml, align=align)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def fleet_health(path: str) -> dict:
+    """Offline: which robots in a fleet are outliers? Reads a JSON-lines telemetry file and flags robots that are
+    stuck, missing, slow, reaching few goals or on weak signal. Uses fleet_pulse (optional)."""
+    return extras.fleet_health(path)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def qos_lint(path: str = "", topics: list[str] | None = None, domain_id: int | None = None) -> dict:
+    """Why does a subscriber get nothing although the publisher is running? Finds publisher/subscriber pairs with
+    incompatible QoS. With no path it scans the running graph (topics limits the scan); path reads a saved
+    `ros2 topic info -v` dump instead. Read-only. Uses qos_lint (optional)."""
+    return extras.qos_lint(path=path, topics=topics, domain_id=domain_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def tf_audit(dump: str = "", base: str = "base_link", root: str | None = None, max_age: float = 1.0,
+             duration: float = 5.0, use_sim_time: bool = False, domain_id: int | None = None) -> dict:
+    """Find TF tree problems: stale transforms, two parents, loops, time jumps, frames not connected to base. With no
+    dump it listens to /tf and /tf_static for `duration` seconds; dump reads a saved tf_audit JSON. Read-only.
+    Uses tf_audit (optional)."""
+    return extras.tf_audit(dump=dump, base=base, root=root, max_age=max_age, duration=duration,
+                           use_sim_time=use_sim_time, domain_id=domain_id)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def bag_diff(baseline: str, candidate: str, ignore: str | None = None, rate_tol: float = 0.1,
+             count_tol: float = 0.1) -> dict:
+    """Offline regression check of a new rosbag2 recording against a known-good one (db3 or MCAP): missing topics,
+    count and rate changes, long gaps, TF jumps. ignore is a regex of topics to skip. Uses bag_diff (optional)."""
+    return extras.bag_diff(baseline, candidate, ignore=ignore, rate_tol=rate_tol, count_tol=count_tol)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def hop_latency(path: str, chain: list[str]) -> dict:
+    """Offline: which stage of a topic pipeline is slow? Reads a hop_latency JSON-lines recording; chain lists the
+    topics from first to last. Returns per-hop and end-to-end latency. Uses hop_latency (optional)."""
+    return extras.hop_latency(path, chain)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def launch_order(path: str, deps: str) -> dict:
+    """Offline: do nodes start before what they depend on? path is a .py launch file (read, never executed) or a
+    saved launch log; deps is a JSON file listing each node's needs. Uses launch_order (optional)."""
+    return extras.launch_order(path, deps)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def wait_graph(path: str, map_path: str = "", t: int | None = None) -> dict:
+    """Offline: why are grid robots stuck? From JSON-lines telemetry, finds deadlock cycles and which robots hold up
+    which. map_path is an optional MAPF .map file; t picks a frame (default: first deadlock, else last).
+    Uses wait_graph (optional)."""
+    return extras.wait_graph(path, map_path=map_path, t=t)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def energy_pibt(robots: int = 6, chargers: int = 3, seeds: int = 3, ticks: int = 400) -> dict:
+    """Offline simulation: will a warehouse fleet of this size keep its batteries up with 3 or 5 chargers? Compares
+    no charging, a battery threshold and energy-aware planning on a fixed map. Uses energy_pibt (optional)."""
+    return extras.energy_pibt(robots=robots, chargers=chargers, seeds=seeds, ticks=ticks)
 
 
 @mcp.tool(annotations=READ_ONLY)

@@ -44,6 +44,14 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 | `analyze_force` | [forcetrace](https://github.com/darshmenon/forcetrace) | offline: did a peg-in-hole or press run jam or insert, peak and steady force, time in contact |
 | `check_reach` | [reachlens](https://github.com/darshmenon/reachlens) | offline: can a UR3 or UR5e reach this tool-down pose? IK error, manipulability, joint-limit margin |
 | `score_map` | [nav_explore_eval](https://github.com/darshmenon/nav_explore_eval) | offline: coverage, wall recall and precision of a saved map against ground truth |
+| `fleet_health` | [fleet_pulse](https://github.com/darshmenon/fleet_pulse) | offline: which robots in a fleet telemetry file are stuck, missing, slow, low on goals or on weak signal |
+| `qos_lint` | [qos_lint](https://github.com/darshmenon/qos_lint) | publisher/subscriber pairs whose QoS can never connect (live graph or a saved dump) |
+| `tf_audit` | [tf_audit](https://github.com/darshmenon/tf_audit) | stale transforms, two parents, loops, time jumps, disconnected frames (live or a saved dump) |
+| `bag_diff` | [bag_diff](https://github.com/darshmenon/bag_diff) | offline: did a new rosbag2 recording regress against a known-good one |
+| `hop_latency` | [hop_latency](https://github.com/darshmenon/hop_latency) | offline: which hop in a topic pipeline is slow, from a recording |
+| `launch_order` | [launch_order](https://github.com/darshmenon/launch_order) | offline: nodes that start before what they depend on (launch file or log) |
+| `wait_graph` | [wait_graph](https://github.com/darshmenon/wait_graph) | offline: deadlock cycles among grid robots, and who holds up whom |
+| `energy_pibt` | [energy_pibt](https://github.com/darshmenon/energy_pibt) | simulation: do batteries last for a warehouse fleet of this size with 3 or 5 chargers |
 | `ros_graph` | `ros2 node list`, `ros2 topic list -t` | what is visible on a domain; start here when a doctor says nothing is visible |
 | `learn_baseline`, `list_baselines` | the doctors' `--learn` | record what normal looks like for this robot (message rates) while it is healthy; then pass `baseline=<name>` to any `diagnose_*` tool to be warned with `RATE_DROP` / `RATE_SPIKE` when a stream drifts. Writes one small file in `~/.ros2_doctor/baselines` (override with `ROS2_DOCTOR_BASELINE_DIR`), nothing on the robot |
 | `explain_code` | every doctor's hint table | offline, instant: what a finding code (`CMD_ZERO`, `TF_FREEZE`, `RATE_DROP` ...) means, which doctor raises it, and the next step; unknown codes return the closest known ones |
@@ -94,6 +102,19 @@ pip install nav_explore_eval \
 `check_reach` also needs an arm model file, see [reachlens: Models](https://github.com/darshmenon/reachlens#models).
 
 Run the server from a shell where ROS 2, your workspace and the virtual environment are active.
+
+## Optional tools
+
+`fleet_health`, `qos_lint`, `tf_audit`, `bag_diff`, `hop_latency`, `launch_order`, `wait_graph` and `energy_pibt` each call a small standalone tool. The server installs and runs without them; a tool whose package is absent returns an install hint. They have no pip packages, so clone the ones you want and put the clones on `PYTHONPATH`:
+
+```bash
+for r in fleet_pulse qos_lint tf_audit bag_diff hop_latency launch_order wait_graph energy_pibt; do git clone https://github.com/darshmenon/$r ~/$r; done
+claude mcp add ros2-doctor -e PYTHONPATH="$HOME/fleet_pulse:$HOME/qos_lint:$HOME/tf_audit:$HOME/bag_diff:$HOME/hop_latency:$HOME/launch_order:$HOME/wait_graph:$HOME/energy_pibt:$PYTHONPATH" -- ros2-doctor-mcp
+```
+
+`qos_lint` and `tf_audit` can read a running system; `energy_pibt` runs a simulation and the rest read files only. `hop_latency` analyses a recording made with that repo's `recorder.py`. None of them are in the Docker image.
+
+Credits: wraps [fleet_pulse](https://github.com/darshmenon/fleet_pulse), [qos_lint](https://github.com/darshmenon/qos_lint), [tf_audit](https://github.com/darshmenon/tf_audit), [bag_diff](https://github.com/darshmenon/bag_diff), [hop_latency](https://github.com/darshmenon/hop_latency), [launch_order](https://github.com/darshmenon/launch_order), [wait_graph](https://github.com/darshmenon/wait_graph) and [energy_pibt](https://github.com/darshmenon/energy_pibt).
 
 ## Use with Claude Code
 

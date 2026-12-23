@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- New optional tools `wait_graph` (deadlocks in grid-robot telemetry) and `energy_pibt` (battery simulation for a warehouse fleet).
+- New tools `fleet_health`, `qos_lint`, `tf_audit`, `bag_diff`, `hop_latency` and `launch_order`, each wrapping an optional standalone tool; without its clone on `PYTHONPATH` a tool returns an install hint.
 - Every tool now carries MCP annotations (`readOnlyHint`, `destructiveHint: false`); `learn_baseline` is marked as writing one local file. New tests fail if the package source gains a publisher, service client, parameter write or goal sender, or if a tool lacks the annotations or a README entry.
 - New `--transport streamable-http|sse` with `--host` (default 127.0.0.1) and `--port` (default 8000) for remote robots such as a Jetson without Docker stdio. No authentication: keep it on localhost or behind a tunnel. Initialize returns HTTP 200 on mcp 2.3.0 and 1.29.0.
 - Works with mcp 2.x: the server imports `MCPServer` (renamed from `FastMCP`) and falls back to `FastMCP` on 1.x; the `<2` pin is gone. Checked on mcp 2.3.0 and 1.29.0: 15 tools, 1 prompt, 1 resource on both.
