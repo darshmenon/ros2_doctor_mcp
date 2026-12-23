@@ -32,5 +32,8 @@ def test_tools_carry_read_only_annotations():
     for t in tools:
         ann = t.annotations
         assert ann is not None, t.name
-        assert ann.destructiveHint is False, t.name
-        assert ann.readOnlyHint is (t.name != "learn_baseline"), t.name
+        # mcp 1.x names these camelCase, mcp 2.x snake_case
+        destructive = getattr(ann, "destructiveHint", getattr(ann, "destructive_hint", None))
+        read_only = getattr(ann, "readOnlyHint", getattr(ann, "read_only_hint", None))
+        assert destructive is False, t.name
+        assert read_only is (t.name != "learn_baseline"), t.name
