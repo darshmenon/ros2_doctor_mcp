@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- `ros2-doctor-mcp --demo` prints a sample diagnosis with no robot, no ROS and no doctor installed; `--status` lists which doctors are installed (exit 1 if one is missing). The missing-doctor and no-JSON errors now say what to do next. README: a no-robot example with its output and a line on how this differs from `ros2 doctor` and `rqt`.
+- New tool `doctor_status`: which live doctors (nav2, arm, slam, perception) and offline tools can run on this machine, from PATH, env overrides and installed modules. A test pins that every live doctor has its own diagnose tool.
 - New optional tools `wait_graph` (deadlocks in grid-robot telemetry) and `energy_pibt` (battery simulation for a warehouse fleet).
 - New tools `fleet_health`, `qos_lint`, `tf_audit`, `bag_diff`, `hop_latency` and `launch_order`, each wrapping an optional standalone tool; without its clone on `PYTHONPATH` a tool returns an install hint.
 - Every tool now carries MCP annotations (`readOnlyHint`, `destructiveHint: false`); `learn_baseline` is marked as writing one local file. New tests fail if the package source gains a publisher, service client, parameter write or goal sender, or if a tool lacks the annotations or a README entry.

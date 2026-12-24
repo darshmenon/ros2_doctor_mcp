@@ -174,6 +174,13 @@ def learn_baseline(kind: str, name: str = "default", ns: str = "", seconds: floa
 
 
 @mcp.tool(annotations=READ_ONLY)
+def doctor_status() -> dict:
+    """Which live doctors (nav2, arm, slam, perception) and offline tools can run on this machine right now.
+    Call it first when a diagnose tool returns an error about a missing command."""
+    return core.doctor_status()
+
+
+@mcp.tool(annotations=READ_ONLY)
 def list_baselines() -> dict:
     """List the baselines recorded with learn_baseline, with the normal rate of each stream."""
     return core.list_baselines()
@@ -212,7 +219,21 @@ def main(argv=None):
     ap.add_argument("--transport", choices=("stdio", "streamable-http", "sse"), default="stdio")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--demo", action="store_true", help="print a sample diagnosis and exit (no robot, no ROS needed)")
+    ap.add_argument("--status", action="store_true", help="print which doctors are installed and exit; exit 1 if one is missing")
     a = ap.parse_args(argv)
+    if a.demo:
+        print(core.demo())
+        return
+    if a.status:
+        st = core.doctor_status()
+        for kind, v in st["live_doctors"].items():
+            word = {True: "installed", None: "not on PATH, will try `ros2 run`", False: "MISSING"}[v["installed"]]
+            print(f"{kind:<11} {word}" + (f"  - {v['note']}" if v.get("note") else ""))
+        for tool, v in st["offline_tools"].items():
+            print(f"{tool:<18} {'installed' if v['installed'] else 'not installed (optional)'}")
+        print(st["summary"])
+        raise SystemExit(0 if st["ok"] else 1)
     if a.transport == "stdio":
         mcp.run()
         return

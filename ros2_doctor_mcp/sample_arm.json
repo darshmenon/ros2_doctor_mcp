@@ -1,0 +1,16 @@
+{
+ "findings": [
+  {
+   "level": "ERROR",
+   "code": "CTRL_INACTIVE",
+   "msg": "controller arm_controller (joint_trajectory_controller/JointTrajectoryController) is inactive, not active",
+   "hint": "ros2 control set_controller_state arm_controller active"
+  },
+  {
+   "level": "ERROR",
+   "code": "NO_ACTIVE_ARM_CTRL",
+   "msg": "no arm controller is active, so nothing can move the arm",
+   "hint": "activate a joint trajectory controller, then run armdoc again"
+  }
+ ]
+}

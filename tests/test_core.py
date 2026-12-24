@@ -166,7 +166,7 @@ def test_server_imports_and_registers_every_tool():
     from ros2_doctor_mcp import server
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
     assert {"diagnose_robot", "diagnose_nav2", "diagnose_arm", "diagnose_slam", "ros_graph"} <= names
-    assert "diagnose_perception" in names and len(names) == 23
+    assert "diagnose_perception" in names and len(names) == 24 and "doctor_status" in names
 
 
 def test_arm_is_detected_from_the_controller_manager_service_when_the_node_is_named_differently():
@@ -356,3 +356,50 @@ def test_check_reach_at_a_singularity_reports_no_infinity():
     r = core.check_reach(0.1, 0.1, 0.1, runner=fake(out))
     assert r["cond"] is None and r["manipulability"] == 0.0 and r["limit_margin"] == 0.5
     json.dumps(r, allow_nan=False)
+
+
+def test_doctor_status_reports_path_env_fallback_and_missing(monkeypatch):
+    for env in ("ROS2_DOCTOR_NAV2_CMD", "ROS2_DOCTOR_ARM_CMD", "ROS2_DOCTOR_SLAM_CMD", "ROS2_DOCTOR_PERCEPTION_CMD"):
+        monkeypatch.delenv(env, raising=False)
+    monkeypatch.setenv("ROS2_DOCTOR_ARM_CMD", "python3 fake_arm.py")
+    on_path = {"nav2_doctor", "ros2"}
+    st = core.doctor_status(which=lambda e: e if e in on_path else None, find_spec=lambda m: None)
+    live = st["live_doctors"]
+    assert live["nav2"]["via"] == "PATH" and live["nav2"]["installed"] is True
+    assert live["arm"]["via"] == "$ROS2_DOCTOR_ARM_CMD"
+    assert live["slam"]["installed"] is None and live["slam"]["via"] == "ros2 run"
+    assert st["ok"] is True and st["offline_tools"]["check_reach"]["installed"] is False
+    st = core.doctor_status(which=lambda e: None, find_spec=lambda m: object())
+    assert st["ok"] is False and "slam" in st["summary"] and st["offline_tools"]["check_reach"]["installed"] is True
+
+
+def test_every_live_doctor_has_a_diagnose_tool():
+    import pathlib
+    server = (pathlib.Path(core.__file__).parent / "server.py").read_text(encoding="utf-8")
+    for tool in ("diagnose_nav2", "diagnose_arm", "diagnose_slam", "diagnose_perception"):
+        assert f"def {tool}(" in server
+
+
+def test_demo_needs_nothing_and_shows_what_and_fix(capsys):
+    from ros2_doctor_mcp import server
+    server.main(["--demo"])
+    out = capsys.readouterr().out
+    assert "CTRL_INACTIVE" in out and "what:" in out and "fix:" in out and "Traceback" not in out
+
+
+def test_status_exit_code_follows_missing_doctors(monkeypatch, capsys):
+    import pytest
+    from ros2_doctor_mcp import server
+    monkeypatch.setattr(core.shutil, "which", lambda exe: None)
+    for env in ("ROS2_DOCTOR_NAV2_CMD", "ROS2_DOCTOR_ARM_CMD", "ROS2_DOCTOR_SLAM_CMD", "ROS2_DOCTOR_PERCEPTION_CMD"):
+        monkeypatch.delenv(env, raising=False)
+    with pytest.raises(SystemExit) as stop:
+        server.main(["--status"])
+    assert stop.value.code == 1 and "MISSING" in capsys.readouterr().out
+
+
+def test_missing_doctor_error_says_what_to_do():
+    def boom(*a, **k):
+        raise FileNotFoundError()
+    err = core.run("arm", runner=boom)["error"]
+    assert "doctor_status" in err and "README" in err

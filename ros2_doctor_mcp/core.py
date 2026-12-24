@@ -90,12 +90,12 @@ def run(kind, ns="", seconds=8.0, ready=False, moveit=False, domain_id=None, bas
     try:
         p = runner(args, capture_output=True, text=True, env=env, timeout=float(seconds) + 60)
     except FileNotFoundError:
-        return {"ok": None, "error": f"could not start {args[0]!r}: is ROS 2 sourced and the doctor installed?"}
+        return {"ok": None, "error": f"could not start {args[0]!r}: is ROS 2 sourced and the doctor installed? Run the doctor_status tool (or `ros2-doctor-mcp --status`) to see which are missing, then follow the README Install section"}
     except subprocess.TimeoutExpired:
         return {"ok": None, "error": "the doctor did not finish in time"}
     res = parse(kind, p.stdout)
     if res is None:
-        return {"ok": None, "error": "no JSON from the doctor", "exit_code": p.returncode,
+        return {"ok": None, "error": "no JSON from the doctor: it ran but printed no report; check stderr, that the ROS domain has the stack you asked about (ros_graph shows what is visible), and that the doctor is a recent version", "exit_code": p.returncode,
                 "stderr": p.stderr[-500:]}
     res["domain_id"] = env.get("ROS_DOMAIN_ID")
     return res
@@ -117,7 +117,7 @@ def learn_baseline(kind, name="default", ns="", seconds=30.0, domain_id=None, ru
     try:
         p = runner(args, capture_output=True, text=True, env=env, timeout=seconds + 60)
     except FileNotFoundError:
-        return {"ok": False, "error": f"could not start {args[0]!r}: is ROS 2 sourced and the doctor installed?"}
+        return {"ok": False, "error": f"could not start {args[0]!r}: is ROS 2 sourced and the doctor installed? Run the doctor_status tool (or `ros2-doctor-mcp --status`) to see which are missing, then follow the README Install section"}
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "the doctor did not finish in time"}
     line = next((x for x in p.stdout.splitlines() if x.startswith("learned")), None)
@@ -365,3 +365,59 @@ def explain_code(code):
         return {"ok": True, "code": key, "entries": cat[key]}
     near = difflib.get_close_matches(key, list(cat), n=5, cutoff=0.5) or [c for c in cat if key and key in c][:5]
     return {"ok": False, "code": key, "error": f"unknown finding code {key!r}", "did_you_mean": near}
+
+
+# ---------- which doctors are installed ----------
+OFFLINE_TOOLS = {"analyze_force": ("forcetrace", "forcetrace"), "check_reach": ("reachlens", "reachlens"),
+                 "analyze_trajectory": ("trajlens", "trajlens"), "score_map": ("nav_explore_eval", "nav_explore_eval")}
+
+
+def doctor_status(which=None, find_spec=None):
+    """Which live doctors and offline tools this server can run right now. Reads PATH and installed modules only."""
+    which = which or shutil.which
+    if find_spec is None:
+        import importlib.util
+        find_spec = importlib.util.find_spec
+    live = {}
+    for kind, (env, exe, _fallback) in DEFAULT_CMDS.items():
+        if os.environ.get(env):
+            live[kind] = {"installed": True, "via": f"${env}", "command": os.environ[env]}
+        elif which(exe):
+            live[kind] = {"installed": True, "via": "PATH", "command": exe}
+        elif which("ros2"):
+            live[kind] = {"installed": None, "via": "ros2 run", "command": f"ros2 run {exe} {exe}"}
+        else:
+            live[kind] = {"installed": False, "via": None, "command": None,
+                          "note": f"{exe} not found and ros2 is not on PATH; source ROS 2 and your workspace"}
+    offline = {}
+    for tool, (exe, module) in OFFLINE_TOOLS.items():
+        found = bool(which(exe)) or find_spec(module) is not None
+        offline[tool] = {"installed": found}
+    missing = [k for k, v in live.items() if v["installed"] is False]
+    unsure = [k for k, v in live.items() if v["installed"] is None]
+    if missing:
+        summary = "missing: " + ", ".join(missing) + ". Install the doctor and source its workspace (see the README Install section)"
+    elif unsure:
+        summary = ("no doctor is missing, but " + ", ".join(unsure) + " can only be started with `ros2 run`; "
+                   "that works if your workspace is sourced in the shell that runs this server")
+    else:
+        summary = "all live doctors are installed"
+    return {"ok": not missing, "live_doctors": live, "offline_tools": offline, "summary": summary}
+
+
+def demo():
+    """Run the bundled sample (the output of an arm doctor on a robot whose controller was switched off) through the same
+    normaliser and code explainer the tools use. Needs no robot, no ROS and no doctor installed."""
+    import pathlib
+    raw = (pathlib.Path(__file__).parent / "sample_arm.json").read_text(encoding="utf-8")
+    res = parse("arm", json.dumps(json.loads(raw)))      # parse reads one JSON document per line
+    lines = ["Demo: sample output of the arm doctor, run through the same code a real diagnose_arm call uses.",
+             f"ok: {res['ok']}   ({sum(f['level'] == 'ERROR' for f in res['findings'])} error(s))", ""]
+    for f in res["findings"]:
+        entries = explain_code(f["code"]).get("entries") or [{}]
+        lines.append(f"{f['level']:<5} {f['code']}   (raised by {entries[0].get('doctor', 'a doctor')})")
+        lines.append(f"      what:  {f['msg']}")
+        lines.append(f"      fix:   {f.get('hint') or entries[0].get('next_step') or 'see the doctor docs'}")
+    lines += ["", "Next: connect it to your assistant (`claude mcp add ros2-doctor -- ros2-doctor-mcp`), "
+                  "then ask why your robot is not moving. `ros2-doctor-mcp --status` shows which doctors are installed."]
+    return "\n".join(lines)

@@ -16,6 +16,25 @@
   {"level": "ERROR", "code": "NO_ACTIVE_ARM_CTRL", "source": "arm", ...
 ```
 
+**Try it with no robot and no ROS** (needs only `pip install`, see [Install](#install); it runs a bundled sample through the same code the tools use):
+
+```
+$ ros2-doctor-mcp --demo
+Demo: sample output of the arm doctor, run through the same code a real diagnose_arm call uses.
+ok: False   (2 error(s))
+
+ERROR CTRL_INACTIVE   (raised by armdoc)
+      what:  controller arm_controller (joint_trajectory_controller/JointTrajectoryController) is inactive, not active
+      fix:   ros2 control set_controller_state arm_controller active
+ERROR NO_ACTIVE_ARM_CTRL   (raised by armdoc)
+      what:  no arm controller is active, so nothing can move the arm
+      fix:   activate a joint trajectory controller, then run armdoc again
+```
+
+`ros2-doctor-mcp --status` lists which doctors are installed and exits 1 if one is missing.
+
+**Why this and not `ros2 doctor` or `rqt`:** `ros2 doctor` checks your ROS install (versions, network setup) and `rqt` shows you graphs and plots to read yourself. This server asks the robot's own stack questions (is the controller active, is the transform fresh, is Nav2 progressing) and hands an AI assistant one ranked list of what is wrong, each with a next step. It is read-only and does not replace either tool for looking at a graph.
+
 **First command,** after [installing from source](#install) (the [Docker](#install) route has its own command):
 
 ```bash
@@ -52,6 +71,7 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 | `launch_order` | [launch_order](https://github.com/darshmenon/launch_order) | offline: nodes that start before what they depend on (launch file or log) |
 | `wait_graph` | [wait_graph](https://github.com/darshmenon/wait_graph) | offline: deadlock cycles among grid robots, and who holds up whom |
 | `energy_pibt` | [energy_pibt](https://github.com/darshmenon/energy_pibt) | simulation: do batteries last for a warehouse fleet of this size with 3 or 5 chargers |
+| `doctor_status` | PATH and installed modules | which live doctors (nav2, arm, slam, perception) and offline tools can run on this machine right now; call it when a diagnose tool reports a missing command |
 | `ros_graph` | `ros2 node list`, `ros2 topic list -t` | what is visible on a domain; start here when a doctor says nothing is visible |
 | `learn_baseline`, `list_baselines` | the doctors' `--learn` | record what normal looks like for this robot (message rates) while it is healthy; then pass `baseline=<name>` to any `diagnose_*` tool to be warned with `RATE_DROP` / `RATE_SPIKE` when a stream drifts. Writes one small file in `~/.ros2_doctor/baselines` (override with `ROS2_DOCTOR_BASELINE_DIR`), nothing on the robot |
 | `explain_code` | every doctor's hint table | offline, instant: what a finding code (`CMD_ZERO`, `TF_FREEZE`, `RATE_DROP` ...) means, which doctor raises it, and the next step; unknown codes return the closest known ones |
