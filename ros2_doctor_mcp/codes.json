@@ -55,6 +55,13 @@
    "next_step": "planner or controller failed; check bt_navigator and controller_server logs, clear costmaps"
   }
  ],
+ "CM_OVERRUN": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the control loop misses its period: reduce CPU load, lower update_rate, or use a real-time kernel and priority for ros2_control_node"
+  }
+ ],
  "COSTMAP_STALE": [
   {
    "doctor": "nav2_doctor",
@@ -125,6 +132,20 @@
    "next_step": "raise the mask speed floor to at least min_speed/max_speed (for both xy and theta), or lower DWB min_speed_xy / min_speed_theta"
   }
  ],
+ "FILTER_INFO_SHARED": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "give every filter its own info topic (filter_info_topic in the costmap and in each costmap_filter_info_server)"
+  }
+ ],
+ "FILTER_MASK_IS_MAP": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "check the mask server's yaml_filename (launch substitution / params file); the mask should be its own file"
+  }
+ ],
  "FILTER_MOSTLY_SLOW": [
   {
    "doctor": "nav2_doctor",
@@ -158,6 +179,13 @@
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "add hysteresis/min goal distance to the exploration or goal source"
+  }
+ ],
+ "HW_DIAG": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "a node or driver reports a problem on /diagnostics (name and message are in the finding): fix that component first, then re-run"
   }
  ],
  "IDLE_NO_GOALS": [
@@ -387,6 +415,13 @@
    "doctor": "slam_doctor",
    "mcp_tool": "diagnose_slam",
    "next_step": "map stopped growing while the robot moves: check /map publisher, SLAM node queue, and tracking state"
+  }
+ ],
+ "MAP_WALLS_LOST": [
+  {
+   "doctor": "nav2_doctor",
+   "mcp_tool": "diagnose_nav2",
+   "next_step": "the map lost a large share of its wall cells at once: a loop-closure or relocalization jump, a SLAM restart, or a bad scan-to-map match; check the SLAM log and /tf map->odom for a step"
   }
  ],
  "MIN_RATE": [
@@ -658,11 +693,25 @@
    "next_step": "TF is lagging the laser (slow sim / overloaded TF publisher): consumers doing lookup at the scan stamp fail with \"extrapolation into the future\" - slow the sim down, fix the TF source rate, or let consumers fall back to the latest transform"
   }
  ],
+ "SMOOTH_CORRECTION": [
+  {
+   "doctor": "slam_doctor",
+   "mcp_tool": "diagnose_slam",
+   "next_step": "map->odom keeps moving in steps below the jump threshold: treat the correction count as a lower bound, and compare the final map or trajectory against ground truth (slam_score)"
+  }
+ ],
  "SPEED_LIMIT_UNHEARD": [
   {
    "doctor": "nav2_doctor",
    "mcp_tool": "diagnose_nav2",
    "next_step": "set controller_server `speed_limit_topic` to the topic the SpeedFilter publishes (its `speed_limit_topic`); check with `ros2 topic info <topic> -v`"
+  }
+ ],
+ "STALL_THEN_SUCCEEDED": [
+  {
+   "doctor": "armdoc",
+   "mcp_tool": "diagnose_arm",
+   "next_step": "the action result cannot be trusted here: check the goal tolerances (goal_time, stopped_velocity) and whether the arm hit something"
   }
  ],
  "STREAM_LAG": [

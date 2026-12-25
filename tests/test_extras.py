@@ -31,6 +31,13 @@ def codes(res):
     (lambda: extras.launch_order("x", "y"), "launch_order"),
     (lambda: extras.wait_graph("x"), "wait_graph.graph"),
     (lambda: extras.energy_pibt(), "energy_pibt"),
+    (lambda: extras.grasp_trial("x"), "graspdoc.core"),
+    (lambda: extras.mjcf_lint("x"), "mjcf_doctor.core"),
+    (lambda: extras.ros_deps("x"), "ros_deps_doctor"),
+    (lambda: extras.slam_score(__file__, __file__, __file__), "slam_score"),
+    (lambda: extras.imu_check(__file__), "lidar_imu_check"),
+    (lambda: extras.vslam_preflight(log=__file__), "vslam_preflight"),
+    (lambda: extras.probe_check(__file__, __file__), "run_hygiene"),
 ])
 def test_absent_tool_returns_install_hint(monkeypatch, call, module):
     monkeypatch.setitem(sys.modules, module, None)
@@ -149,3 +156,80 @@ def test_energy_pibt_short_run():
     res = extras.energy_pibt(robots=3, seeds=1, ticks=60)
     assert set(res["modes"]) >= {"baseline", "energy"} and res["ticks"] == 60
     assert "chargers" in extras.energy_pibt(chargers=4)["error"]
+
+
+def test_grasp_trial_names_false_success(tmp_path):
+    need("graspdoc.core", "diagnose")
+    trial = {"reported_success": True, "start": [0.4, 0.0, 0.02], "end": [0.4, 0.0, 0.02], "target_xy": [0.2, 0.3]}
+    res = extras.grasp_trial(write(tmp_path / "t.json", json.dumps(trial)))
+    assert res["ok"] is False and "FALSE_SUCCESS" in codes(res)
+    assert extras.grasp_trial(str(tmp_path / "none.json"))["ok"] is None
+
+
+def test_grasp_trial_bad_record(tmp_path):
+    need("graspdoc.core", "diagnose")
+    res = extras.grasp_trial(write(tmp_path / "t.json", json.dumps({"start": [0, 0, 0]})))
+    assert "GRASP_BAD_RECORD" in codes(res)
+
+
+def test_mjcf_lint_flags_massless_and_big_timestep(tmp_path):
+    need("mjcf_doctor.core", "lint")
+    pytest.importorskip("mujoco")
+    xml = """<mujoco><option timestep="0.02"/><worldbody><geom type="plane" size="1 1 .1"/>
+    <body pos="0 0 .1"><freejoint/><geom type="box" size=".02 .02 .02" mass="0.0000001"/></body></worldbody></mujoco>"""
+    res = extras.mjcf_lint(write(tmp_path / "m.xml", xml))
+    assert {"TIMESTEP_LARGE", "NO_MASS"} <= codes(res)
+
+
+def test_ros_deps_finds_undeclared(tmp_path):
+    need("ros_deps_doctor", "analyze")
+    pkg = tmp_path / "pkg_a"
+    pkg.mkdir()
+    write(pkg / "package.xml", '<package format="3"><name>pkg_a</name><version>0.1.0</version>'
+          '<description>d</description><maintainer email="a@b.c">a</maintainer><license>MIT</license></package>')
+    write(pkg / "node.py", "import rclpy\nfrom geometry_msgs.msg import Twist\n")
+    res = extras.ros_deps(str(tmp_path))
+    assert "UNDECLARED_DEP" in codes(res)
+    assert extras.ros_deps(str(tmp_path / "nope"))["ok"] is None
+
+
+class Fake:
+    def __init__(self, out="", code=0, err=""):
+        self.stdout, self.returncode, self.stderr = out, code, err
+
+    def __call__(self, *a, **k):
+        return self
+
+
+def test_slam_score_reads_shared_json(tmp_path):
+    need("slam_score", "__name__")
+    f = write(tmp_path / "x", "x")
+    out = json.dumps({"verdict": "FAIL", "within10_pct": 40.0, "ghost_05": 9, "findings": [
+        {"code": "WALLS_OFF_TRUTH", "severity": "error", "message": "only 40% of wall cells within 10 cm"}]})
+    res = extras.slam_score(f, f, f, runner=Fake(out, 1))
+    assert res["ok"] is False and res["verdict"] == "FAIL" and "WALLS_OFF_TRUTH" in codes(res)
+    assert extras.slam_score(f, f, f, runner=Fake("", 1, "no /map in the bag"))["ok"] is None
+
+
+def test_imu_check_parses_lines(tmp_path):
+    need("lidar_imu_check", "__name__")
+    f = write(tmp_path / "x", "x")
+    res = extras.imu_check(f, runner=Fake("PASS lag 0.001 s\nWARN yaw offset -90 deg\n", 1))
+    assert res["ok"] is True and codes(res) == {"IMU_PASS", "IMU_WARN"}
+    assert extras.imu_check(f, runner=Fake("", 1, "need >= 50 samples"))["ok"] is None
+
+
+def test_vslam_preflight_needs_matching_args(tmp_path):
+    need("vslam_preflight", "__name__")
+    f = write(tmp_path / "x", "x")
+    assert extras.vslam_preflight(bag=f)["ok"] is None and extras.vslam_preflight()["ok"] is None
+    res = extras.vslam_preflight(log=f, runner=Fake("'Tracking LOST' lines: 9\nFAIL: tracking was lost\n", 1))
+    assert res["ok"] is False and "VSLAM_TRACKING_LOST" in codes(res)
+
+
+def test_probe_check_finds_frozen_probe_for_real(tmp_path):
+    need("run_hygiene", "__name__")
+    ref = "t,x,y\n" + "\n".join(f"{t},{t*0.1},0" for t in range(0, 100))
+    meas = "t,x,y\n" + "\n".join(f"{t},{min(t,10)*0.1},0" for t in range(0, 100))
+    res = extras.probe_check(write(tmp_path / "m.csv", meas), write(tmp_path / "r.csv", ref), min_s=30)
+    assert res["ok"] is False and "PROBE_FROZEN" in codes(res)

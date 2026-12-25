@@ -166,7 +166,7 @@ def test_server_imports_and_registers_every_tool():
     from ros2_doctor_mcp import server
     names = {t.name for t in asyncio.run(server.mcp.list_tools())}
     assert {"diagnose_robot", "diagnose_nav2", "diagnose_arm", "diagnose_slam", "ros_graph"} <= names
-    assert "diagnose_perception" in names and len(names) == 24 and "doctor_status" in names
+    assert "diagnose_perception" in names and len(names) == 31 and "doctor_status" in names
 
 
 def test_arm_is_detected_from_the_controller_manager_service_when_the_node_is_named_differently():

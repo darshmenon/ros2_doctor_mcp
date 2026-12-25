@@ -211,6 +211,65 @@ def why_isnt_my_robot_moving(domain_id: int = 0, ns: str = "") -> str:
             "these tools are read-only, so propose fixes rather than running them.")
 
 
+@mcp.tool(annotations=READ_ONLY)
+def grasp_trial(path: str) -> dict:
+    """Offline: why did a pick-and-place trial fail, or did a reported success really succeed? Reads a JSON file with
+    one trial record or a list (true object poses, gripper gap, MTC error, scene pose) and names the failure:
+    FALSE_SUCCESS, EMPTY_GRASP, NEVER_LIFTED, DROPPED_IN_TRANSIT, TIP_AFTER_PLACE, MISSED_TARGET, SCENE_MISMATCH.
+    Judges by true pose, never by what the controller logged. Uses graspdoc (optional)."""
+    return extras.grasp_trial(path)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def mjcf_lint(path: str) -> dict:
+    """Offline: is this MuJoCo model (MJCF .xml) why a pick-and-place result looks wrong? Lints for a large timestep,
+    massless free bodies, low friction, stiff contacts, objects that tip easily, actuator ranges beyond joint limits
+    and initial penetration. Rule the model out before blaming the controller. Uses mjcf_doctor (optional)."""
+    return extras.mjcf_lint(path)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def ros_deps(path: str, ignore: list[str] | None = None) -> dict:
+    """Offline: which ROS 2 packages in this source folder use a dependency their package.xml does not declare (or
+    declare one never used)? Reads source files only, needs no ROS install. ignore lists package names to skip.
+    Uses ros_deps_doctor (optional)."""
+    return extras.ros_deps(path, ignore=ignore)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def slam_score(bag: str, truth_pgm: str, truth_yaml: str, align: bool = False, max_ghost: int | None = None,
+               min_travel: float = 10.0) -> dict:
+    """Offline: did a recorded SLAM run build a map that matches the true walls? Reads a rosbag2 with /map,
+    /ground_truth (Odometry) and /tf plus the true map (pgm + yaml). Returns wall match percent, ghost walls,
+    travelled distance and the longest map-to-odom gap, and says PASS, FAIL or INVALID. align=true fits the map
+    first. Needs ROS 2 sourced. Uses slam_score (optional)."""
+    return extras.slam_score(bag, truth_pgm, truth_yaml, align=align, max_ghost=max_ghost, min_travel=min_travel)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def imu_check(bag: str, imu: str = "/imu", ref: str = "/ground_truth", no_orientation: bool = False) -> dict:
+    """Offline: is the IMU in this rosbag2 trustworthy before you blame lidar-inertial SLAM? Compares its yaw rate
+    with a reference Odometry topic and checks time lag, scale and bias, yaw offset and gravity while still.
+    Needs ROS 2 sourced. Uses lidar_imu_check (optional)."""
+    return extras.imu_check(bag, imu=imu, ref=ref, no_orientation=no_orientation)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def vslam_preflight(bag: str = "", yaml: str = "", log: str = "", max_lost: int = 5) -> dict:
+    """Offline: setup mistakes behind visual SLAM losing tracking. With bag and yaml, checks the ORB-SLAM settings
+    file against the camera in a recorded bag (intrinsics, image size, depth units, texture). With log, counts
+    tracking-lost lines in a launch or ORB log. The bag check needs ROS 2 sourced. Uses vslam_preflight (optional)."""
+    return extras.vslam_preflight(bag=bag, yaml=yaml, log=log, max_lost=max_lost)
+
+
+@mcp.tool(annotations=READ_ONLY)
+def probe_check(measured: str, reference: str, cols: list[str] | None = None, min_s: float = 30.0) -> dict:
+    """Offline: did the measuring probe freeze during a run, so the score is untrustworthy? Flags a stretch where
+    the measured signal (CSV, JSONL or probe.log) stays flat while the reference moved. cols names the columns
+    (default x, y). Uses run_hygiene (optional)."""
+    return extras.probe_check(measured, reference, cols=cols, min_s=min_s)
+
+
 def main(argv=None):
     """stdio by default (Claude Code, Docker stdio). --transport streamable-http|sse serves a remote robot (Jetson)
     over the network; there is no authentication, so bind to localhost or put it behind a tunnel/VPN."""

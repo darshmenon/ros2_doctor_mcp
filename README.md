@@ -68,6 +68,13 @@ It wraps existing read-only doctors and returns one normalised result, `{ok, fin
 | `tf_audit` | [tf_audit](https://github.com/darshmenon/tf_audit) | stale transforms, two parents, loops, time jumps, disconnected frames (live or a saved dump) |
 | `bag_diff` | [bag_diff](https://github.com/darshmenon/bag_diff) | offline: did a new rosbag2 recording regress against a known-good one |
 | `hop_latency` | [hop_latency](https://github.com/darshmenon/hop_latency) | offline: which hop in a topic pipeline is slow, from a recording |
+| `grasp_trial` | [graspdoc](https://github.com/darshmenon/graspdoc) | offline: why a pick-and-place trial failed, or whether a reported success was real, judged by true object pose |
+| `mjcf_lint` | [mjcf_doctor](https://github.com/darshmenon/mjcf_doctor) | offline: is a MuJoCo model (timestep, mass, friction, tipping, joint ranges) the reason a grasp result looks wrong |
+| `ros_deps` | [ros_deps_doctor](https://github.com/darshmenon/ros_deps_doctor) | offline: ROS 2 packages using dependencies their package.xml does not declare |
+| `slam_score` | [slam_score](https://github.com/darshmenon/slam_score) | offline: does a recorded SLAM map match the true walls (wall match, ghost walls, map-to-odom gap) |
+| `imu_check` | [lidar_imu_check](https://github.com/darshmenon/lidar_imu_check) | offline: is an IMU in a rosbag2 trustworthy (lag, scale, bias, yaw offset, gravity) |
+| `vslam_preflight` | [vslam_preflight](https://github.com/darshmenon/vslam_preflight) | offline: visual SLAM settings vs the recorded camera, or tracking-loss count in a log |
+| `probe_check` | [run_hygiene](https://github.com/darshmenon/run_hygiene) | offline: did the measuring probe freeze while the reference moved |
 | `launch_order` | [launch_order](https://github.com/darshmenon/launch_order) | offline: nodes that start before what they depend on (launch file or log) |
 | `wait_graph` | [wait_graph](https://github.com/darshmenon/wait_graph) | offline: deadlock cycles among grid robots, and who holds up whom |
 | `energy_pibt` | [energy_pibt](https://github.com/darshmenon/energy_pibt) | simulation: do batteries last for a warehouse fleet of this size with 3 or 5 chargers |
@@ -125,7 +132,7 @@ Run the server from a shell where ROS 2, your workspace and the virtual environm
 
 ## Optional tools
 
-`fleet_health`, `qos_lint`, `tf_audit`, `bag_diff`, `hop_latency`, `launch_order`, `wait_graph` and `energy_pibt` each call a small standalone tool. The server installs and runs without them; a tool whose package is absent returns an install hint. They have no pip packages, so clone the ones you want and put the clones on `PYTHONPATH`:
+`fleet_health`, `qos_lint`, `tf_audit`, `bag_diff`, `hop_latency`, `launch_order`, `wait_graph`, `energy_pibt`, `grasp_trial`, `mjcf_lint`, `ros_deps`, `slam_score`, `imu_check`, `vslam_preflight` and `probe_check` each call a small standalone tool. The server installs and runs without them; a tool whose package is absent returns an install hint. They have no pip packages, so clone the ones you want and put the clones on `PYTHONPATH`:
 
 ```bash
 for r in fleet_pulse qos_lint tf_audit bag_diff hop_latency launch_order wait_graph energy_pibt; do git clone https://github.com/darshmenon/$r ~/$r; done

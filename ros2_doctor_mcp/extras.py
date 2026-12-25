@@ -1,6 +1,7 @@
 """Wrappers for the optional standalone tools. Each is imported when its tool is called, so the server installs and
 runs without any of them. Everything here only reads files or the ROS graph."""
 import importlib
+import importlib.util
 import os
 import subprocess
 import sys
@@ -280,3 +281,191 @@ def energy_pibt(robots=6, chargers=3, seeds=3, ticks=400):
                                  "in energy-aware mode", "use more chargers or fewer robots"))
     return _result(findings, robots=robots, chargers=chargers, seeds=seeds, ticks=ticks, modes=modes,
                    note="simulation on a fixed 20x9 map, not a measurement of real robots")
+
+
+# ---------- graspdoc ----------
+def grasp_trial(path):
+    try:
+        mod = _load("graspdoc", "graspdoc.core", "diagnose", "graspdoc")
+        if bad := _missing(path):
+            return bad
+        import json
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        trials = data if isinstance(data, list) else [data]
+        trial_findings = []
+        for i, t in enumerate(trials):
+            if problems := mod.validate(t):
+                trial_findings.append(_finding("ERROR", "GRASP_BAD_RECORD", f"trial {i}: " + "; ".join(problems)))
+                continue
+            for f in mod.diagnose(t):
+                msg = f"trial {i}: {f.msg}" if len(trials) > 1 else f.msg
+                trial_findings.append(_finding(f.level, f.code, msg, mod.HINTS.get(f.code)))
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"graspdoc could not read this file ({type(e).__name__}: {e})")
+    return _result(trial_findings, trials=len(trials))
+
+
+# ---------- mjcf_doctor ----------
+def mjcf_lint(path):
+    try:
+        mod = _load("mjcf_doctor", "mjcf_doctor.core", "lint", "mjcf_doctor")
+        if bad := _missing(path):
+            return bad
+        found = mod.lint(path)
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"mjcf_doctor could not load this model ({type(e).__name__}: {e})")
+    return _result([_finding(f.level, f.code, f.msg, mod.HINTS.get(f.code) if f.level != "INFO" else None)
+                    for f in found])
+
+
+# ---------- ros_deps_doctor ----------
+def ros_deps(path, ignore=None):
+    try:
+        mod = _load("ros_deps_doctor", "ros_deps_doctor", "analyze", "ros_deps_doctor")
+        if not os.path.isdir(path):
+            return _failed(f"no such folder: {path}")
+        pkgs, found = mod.analyze(path, ignore=tuple(ignore or ()))
+        env = mod.build_envelope(pkgs, found, path)
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"ros_deps_doctor did not run ({type(e).__name__}: {e})")
+    level = {"error": "ERROR", "warn": "WARN"}
+    findings = [_finding(level.get(f["severity"], "INFO"), f["code"],
+                         f["message"], f.get("hint")) for f in env["findings"]]
+    return _result(findings, packages=env["packages"], counts=env["counts"])
+
+
+# ---------- tools that run a doctor's own command line (they read rosbag2 files or logs) ----------
+SEV = {"error": "ERROR", "warn": "WARN", "info": "INFO"}
+
+
+def _cli(module, repo, args, needs_ros=False, runner=subprocess.run, timeout=300):
+    """Run `python3 -m module args` and return the CompletedProcess. The tool's folder goes on PYTHONPATH."""
+    try:
+        spec = importlib.util.find_spec(module)
+    except (ImportError, ValueError):
+        spec = None
+    if spec is None or not spec.origin or not os.path.exists(spec.origin):
+        raise Unavailable(f"{module} is not installed: git clone https://github.com/darshmenon/{repo} "
+                          "and add the clone to PYTHONPATH")
+    root = os.path.dirname(os.path.dirname(spec.origin))
+    env = dict(os.environ)
+    env["PYTHONPATH"] = root + os.pathsep + env.get("PYTHONPATH", "")
+    try:
+        with tempfile.TemporaryDirectory() as cwd:      # not the caller's folder: nothing there can shadow a module
+            return runner([sys.executable, "-m", module, *args], capture_output=True, text=True, env=env,
+                          cwd=cwd, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{module} took longer than {timeout} s")
+
+
+def _shared(proc, tool):
+    """Read the last JSON line of a doctor that prints the shared doctor schema."""
+    import json
+    lines = [l for l in proc.stdout.splitlines() if l.strip().startswith("{")]
+    if not lines:
+        err = (proc.stderr or proc.stdout).strip().splitlines()
+        raise RuntimeError(f"{tool} printed no result: {err[-1] if err else 'no output'}")
+    return json.loads(lines[-1])
+
+
+def _from_shared(data):
+    return [_finding(SEV.get(f.get("severity"), "INFO"), f["code"], f["message"]) for f in data.get("findings", [])
+            if f.get("severity") != "info" or f["code"].endswith("_PASS")]
+
+
+def slam_score(bag, truth_pgm, truth_yaml, align=False, max_ghost=None, min_travel=10.0, runner=subprocess.run):
+    try:
+        if bad := _missing(bag, truth_pgm, truth_yaml):
+            return bad
+        args = [bag, "--truth-pgm", truth_pgm, "--truth-yaml", truth_yaml, "--json", "--min-travel", str(min_travel)]
+        if align:
+            args.append("--align")
+        if max_ghost is not None:
+            args += ["--max-ghost", str(int(max_ghost))]
+        proc = _cli("slam_score", "slam_score", args, runner=runner)
+        data = _shared(proc, "slam_score")
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"slam_score did not run ({type(e).__name__}: {e}). It needs ROS 2 sourced (rosbag2_py) "
+                       "and a bag with /map, /ground_truth and /tf")
+    keys = ("verdict", "within10_pct", "complete10_pct", "ghost_05", "travel_m", "max_map_odom_gap_s")
+    return _result(_from_shared(data), **{k: data[k] for k in keys if k in data})
+
+
+def imu_check(bag, imu="/imu", ref="/ground_truth", no_orientation=False, runner=subprocess.run):
+    try:
+        if bad := _missing(bag):
+            return bad
+        args = [bag, "--imu", imu, "--ref", ref] + (["--no-orientation"] if no_orientation else [])
+        proc = _cli("lidar_imu_check", "lidar_imu_check", args, runner=runner)
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"lidar_imu_check did not run ({type(e).__name__}: {e})")
+    findings = []
+    for line in proc.stdout.splitlines():
+        lvl, _, msg = line.partition(" ")
+        if lvl in ("PASS", "WARN", "FAIL"):
+            findings.append(_finding({"PASS": "INFO", "WARN": "WARN", "FAIL": "ERROR"}[lvl], "IMU_" + lvl, msg.strip(),
+                                     "check the IMU frame, its clock and the topic names" if lvl != "PASS" else None))
+    if not findings:
+        err = (proc.stderr or proc.stdout).strip().splitlines()
+        return _failed(f"lidar_imu_check printed no result: {err[-1] if err else 'no output'} (needs ROS 2 sourced)")
+    return _result(findings)
+
+
+def vslam_preflight(bag="", yaml="", log="", max_lost=5, runner=subprocess.run):
+    try:
+        if bool(bag) != bool(yaml):
+            return _failed("give both bag and yaml (settings vs camera) or only log (tracking-loss count)")
+        if not bag and not log:
+            return _failed("give bag and yaml, or log")
+        if bad := _missing(*[p for p in (bag, yaml, log) if p]):
+            return bad
+        findings = []
+        if bag:
+            data = _shared(_cli("vslam_preflight", "vslam_preflight", ["check", "--yaml", yaml, "--bag", bag, "--json"],
+                                runner=runner), "vslam_preflight")
+            findings += _from_shared(data)
+        if log:
+            proc = _cli("vslam_preflight", "vslam_preflight", ["lost-log", log, "--max-lost", str(int(max_lost))], runner=runner)
+            line = next((l for l in proc.stdout.splitlines() if "LOST" in l), "")
+            findings.append(_finding("ERROR" if proc.returncode else "INFO", "VSLAM_TRACKING_LOST" if proc.returncode else "VSLAM_TRACKING_OK",
+                                     line or proc.stdout.strip()))
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"vslam_preflight did not run ({type(e).__name__}: {e}). The bag check needs ROS 2 sourced")
+    return _result(findings)
+
+
+def probe_check(measured, reference, cols=None, min_s=30.0, flat_tol=0.01, ref_move=0.5, runner=subprocess.run):
+    import json
+    try:
+        if bad := _missing(measured, reference):
+            return bad
+        args = ["probe-check", measured, reference, "--json", "--min-s", str(min_s), "--flat-tol", str(flat_tol), "--ref-move", str(ref_move)]
+        if cols:
+            args += ["--cols", *cols]
+        proc = _cli("run_hygiene", "run_hygiene", args, runner=runner)
+        lines = [l for l in proc.stdout.splitlines() if l.strip().startswith("{")]
+        if not lines:
+            err = (proc.stderr or proc.stdout).strip().splitlines()
+            return _failed(f"run_hygiene printed no result: {err[-1] if err else 'no output'}")
+        data = json.loads(lines[-1])
+    except Unavailable as e:
+        return _failed(str(e))
+    except Exception as e:
+        return _failed(f"run_hygiene did not run ({type(e).__name__}: {e})")
+    findings = [_finding("ERROR", "PROBE_FROZEN", f"measured signal flat from {w['start']:.0f} s to {w['end']:.0f} s "
+                         f"while the reference moved {w['ref_move']:.2f}", "the probe, not the robot, may be what froze: do not score this run")
+                for w in data["frozen"]]
+    return _result(findings, samples=data["samples"])
