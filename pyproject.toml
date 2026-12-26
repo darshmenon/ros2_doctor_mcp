@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ros2-doctor-mcp"
-version = "0.1.1"
+version = "0.2.0"
 description = "MCP server that diagnoses ROS 2 robots (Nav2, ros2_control and MoveIt arms, SLAM, cameras) and checks recorded trajectories, forces, reach and maps. Read-only on the robot."
 readme = "README.md"
 license = {text = "Apache-2.0"}

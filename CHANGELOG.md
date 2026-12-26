@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+- New offline tools: `grasp_trial`, `mjcf_lint`, `ros_deps`, `slam_score`, `imu_check`, `vslam_preflight` and `probe_check`, each wrapping an optional standalone tool.
 - `ros2-doctor-mcp --demo` prints a sample diagnosis with no robot, no ROS and no doctor installed; `--status` lists which doctors are installed (exit 1 if one is missing). The missing-doctor and no-JSON errors now say what to do next. README: a no-robot example with its output and a line on how this differs from `ros2 doctor` and `rqt`.
 - New tool `doctor_status`: which live doctors (nav2, arm, slam, perception) and offline tools can run on this machine, from PATH, env overrides and installed modules. A test pins that every live doctor has its own diagnose tool.
 - New optional tools `wait_graph` (deadlocks in grid-robot telemetry) and `energy_pibt` (battery simulation for a warehouse fleet).
